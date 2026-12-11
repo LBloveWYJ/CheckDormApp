@@ -386,6 +386,30 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Wire guarded permanent member deletion
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          s = p.read_text()
+          marker = "                onReactivate = { m -> scope.launch {"
+          callback = """                onHardDelete = { m -> scope.launch {
+                    if (dao.memberHasHistory(m.id)) {
+                        message = "${m.name} 已有排班、轮休或请假记录，不能直接删除，请使用停用。"
+                    } else {
+                        dao.deleteMember(m)
+                        dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = m.name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "误添加删除", beforeValue = "成员档案", afterValue = "已删除", note = "该成员无查寝、轮休或请假历史，已从成员名单移除。"))
+                        message = "${m.name} 已从成员名单删除。"
+                    }
+                } },
+          """
+          if marker not in s:
+              raise SystemExit("Could not locate member reactivation callback for delete wiring")
+          if "onHardDelete = { m ->" not in s:
+              s = s.replace(marker, callback + marker, 1)
+          p.write_text(s)
+          PY
+
       - name: Unify full-page scrolling and preserve tab positions
         run: python3 patches/unify-page-scrolling.py
 
