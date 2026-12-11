@@ -8,7 +8,7 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
     var editingTarget by remember { mutableStateOf("3") }
     var confirmingMember by remember { mutableStateOf<Member?>(null) }
     var showBulkAdd by remember { mutableStateOf(false) }
-    var bulkText by remember { mutableStateOf(\"\") }
+    var bulkText by remember { mutableStateOf("") }
     val visibleMembers = members.filter { (showInactive || it.active) && (searchText.isBlank() || it.name.contains(searchText.trim(), ignoreCase = true)) }
 
     LazyColumn(
@@ -22,7 +22,7 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
                 OutlinedTextField(name, onName, modifier = Modifier.fillMaxWidth(), label = { Text("成员姓名") }, singleLine = true, shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(target, onTarget, modifier = Modifier.fillMaxWidth(), label = { Text("每周查寝次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(14.dp))
                 PrimaryButton("添加成员", onAdd)
-                OutlinedButton(onClick = { bulkText = \"\"; showBulkAdd = true }, modifier = Modifier.fillMaxWidth()) { Text("批量添加人员") }
+                OutlinedButton(onClick = { bulkText = ""; showBulkAdd = true }, modifier = Modifier.fillMaxWidth()) { Text("批量添加人员") }
             }
         }
         item { Text("成员列表 · ${members.count { it.active }}名在用 / ${members.size}人", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
