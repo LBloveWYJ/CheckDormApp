@@ -1,5 +1,5 @@
 @Composable
-private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments: List<Assignment>, rests: List<RestRecord>, leaves: List<LeavePeriod>, name: String, onName: (String) -> Unit, target: String, onTarget: (String) -> Unit, onAdd: () -> Unit, onBulkAdd: (List<Pair<String, Int>>) -> Unit, onDelete: (Member) -> Unit, onReactivate: (Member) -> Unit, onUpdateMember: (Member, String, Int) -> Unit) {
+private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments: List<Assignment>, rests: List<RestRecord>, leaves: List<LeavePeriod>, name: String, onName: (String) -> Unit, target: String, onTarget: (String) -> Unit, onAdd: () -> Unit, onBulkAdd: (List<Pair<String, Int>>) -> Unit, onDelete: (Member) -> Unit, onHardDelete: (Member) -> Unit, onReactivate: (Member) -> Unit, onUpdateMember: (Member, String, Int) -> Unit) {
     var searchText by remember { mutableStateOf("") }
     var showInactive by remember { mutableStateOf(false) }
     var detailMember by remember { mutableStateOf<Member?>(null) }
@@ -7,6 +7,7 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
     var editingName by remember { mutableStateOf("") }
     var editingTarget by remember { mutableStateOf("3") }
     var confirmingMember by remember { mutableStateOf<Member?>(null) }
+    var deletingMember by remember { mutableStateOf<Member?>(null) }
     var showBulkAdd by remember { mutableStateOf(false) }
     var bulkText by remember { mutableStateOf("") }
     val visibleMembers = members.filter { (showInactive || it.active) && (searchText.isBlank() || it.name.contains(searchText.trim(), ignoreCase = true)) }
@@ -38,6 +39,7 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
         }
         if (visibleMembers.isEmpty()) item { Text(if (members.isEmpty()) "还没有成员，请先添加人员。" else "没有找到符合条件的成员。", color = AppleSecondary, modifier = Modifier.padding(vertical = 20.dp)) }
         items(visibleMembers, key = { it.id }) { m ->
+            val hasHistory = assignments.any { it.memberId == m.id } || rests.any { it.memberId == m.id } || leaves.any { it.memberId == m.id }
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(0.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -54,6 +56,7 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
                         TextButton(onClick = { detailMember = m }) { Text("详情") }
                         TextButton(onClick = { editingMember = m; editingName = m.name; editingTarget = m.weeklyTarget.toString() }) { Text("编辑") }
                         TextButton(onClick = { if (m.active) confirmingMember = m else onReactivate(m) }) { Text(if (m.active) "停用" else "启用") }
+                        if (!hasHistory) TextButton(onClick = { deletingMember = m }) { Text("删除", color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
@@ -123,6 +126,15 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
             text = { Text("停用 ${member.name} 后，该成员将不再参与后续排班。已有查寝、轮休和请假历史都会保留，不会被删除；之后仍可重新启用。") },
             confirmButton = { TextButton(onClick = { confirmingMember = null; onDelete(member) }) { Text("确认停用") } },
             dismissButton = { TextButton(onClick = { confirmingMember = null }) { Text("取消") } })
+    }
+    deletingMember?.let { member ->
+        AlertDialog(
+            onDismissRequest = { deletingMember = null },
+            title = { Text("永久删除成员？") },
+            text = { Text("确定删除“${member.name}”吗？该成员目前没有查寝、轮休或请假记录。删除后会从成员名单中移除，无法直接恢复。") },
+            confirmButton = { TextButton(onClick = { deletingMember = null; onHardDelete(member) }) { Text("确认删除", color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton(onClick = { deletingMember = null }) { Text("取消") } }
+        )
     }
     editingMember?.let { member ->
         AlertDialog(onDismissRequest = { editingMember = null }, title = { Text("编辑成员") },
