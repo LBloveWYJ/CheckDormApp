@@ -219,7 +219,9 @@ jobs:
           once("        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.",
                textwrap.indent(scope, "        ") + "\n        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.", "daily scope")
           start = s.find("val streaks =")
-          if start < 0: raise SystemExit("Scheduler patch could not find: streaks declaration")
+          if start < 0:
+              print("SCHEDULER DEBUG:", [line.strip() for line in s.splitlines() if any(k in line.lower() for k in ("streak", "eligible", "leave", "member"))][-45:])
+              raise SystemExit("Scheduler patch could not find: streaks declaration")
           line_start = s.rfind("\n", 0, start) + 1
           eligible_start = s.find("val eligible =", start)
           line_end = s.find("\n", eligible_start)
