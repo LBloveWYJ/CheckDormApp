@@ -1,8 +1,15 @@
 from pathlib import Path
 p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
 s = p.read_text()
-s = s.replace('val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")', 'val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计", "批量")', 1)
-s = s.replace('val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.PeopleAlt, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)', 'val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.PeopleAlt, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart, Icons.Default.FilterList)', 1)
+old_top = '''                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
+            )'''
+new_top = '''                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                actions = { TextButton(onClick = { tab = 7 }) { Text("批量管理") } }
+            )'''
+if old_top not in s:
+    raise SystemExit("Could not add compact bulk-management top-bar action")
+s = s.replace(old_top, new_top, 1)
+
 needle = '''            6 -> StatisticsScreen(
                 modifier = Modifier.padding(padding),
                 members = members,
