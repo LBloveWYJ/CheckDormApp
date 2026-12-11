@@ -218,8 +218,8 @@ jobs:
           """)
           once("        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.",
                textwrap.indent(scope, "        ") + "\n        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.", "daily scope")
-          once("        if (members.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), listOf("请先添加启用状态的人员。"))",
-               "        if (allActiveMembers.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), listOf("请先添加启用状态的人员。"))", "empty member guard")
+          once('        if (members.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), listOf("请先添加启用状态的人员。"))',
+               '        if (allActiveMembers.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), listOf("请先添加启用状态的人员。"))', "empty member guard")
           once("        val onLeave = members.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = members.filter { it.id !in onLeave }",
                "        val onLeave = inScopeMembers.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = inScopeMembers.filter { it.id !in onLeave }", "leave scope")
           old_slots = """        val slots = validBuildings.flatMap { building ->
