@@ -78,8 +78,125 @@ jobs:
           test "$(wc -c < /tmp/org-structure.patch.gz.b64)" -eq 14848
           base64 -d /tmp/org-structure.patch.gz.b64 | gunzip > /tmp/org-structure.patch
           cd project
-          patch --dry-run -p1 --fuzz=5 < /tmp/org-structure.patch
-          patch -p1 --fuzz=5 < /tmp/org-structure.patch
+          patch --exclude='*Scheduler.kt' -p1 --fuzz=5 < /tmp/org-structure.patch || true
+          test -f project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
+          test "$(grep -c '^@@' project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej)" -eq 1
+          grep -q 'PrimaryButton("生成 / 重新抽选今日排班"' project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
+          rm project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project/app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt")
+          s = p.read_text()
+          def once(old, new, label):
+              global s
+              if old not in s:
+                  raise SystemExit(f"Scheduler patch could not find: {label}")
+              s = s.replace(old, new, 1)
+
+          once("weekEnd: LocalDate\n    ): Result", "weekEnd: LocalDate,\n        inspectionMode: Boolean = false\n    ): Result", "mode parameter")
+          once("        val members = dao.activeMembers()\n        val buildings = dao.activeBuildings().filter { it.id in selectedBuildingIds }",
+               "        val allActiveMembers = dao.activeMembers()\n        val allActiveBuildings = dao.activeBuildings()\n        val buildings = allActiveBuildings.filter { it.id in selectedBuildingIds }", "member/building source")
+          once("        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.",
+               """        val inScopeMembers = if (inspectionMode) allActiveMembers else allActiveMembers.filter { member ->
+              val building = validBuildings.firstOrNull { it.id == member.buildingId }
+              building != null && building.groupName == member.groupName
+          }
+          val unassigned = allActiveMembers.count { member ->
+              val building = allActiveBuildings.firstOrNull { it.id == member.buildingId }
+              member.buildingId == null || building == null || building.groupName != member.groupName
+          }
+          if (!inspectionMode && unassigned > 0) warnings += "$unassigned 名成员未分配到有效楼栋，或人员组与楼栋组别不一致，已排除日常排班。请到「组织」页面完成归属。"
+          if (inScopeMembers.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), warnings + "当前模式下没有符合楼栋归属的人员，请先完善组织架构；大检查模式可跨楼栋调度。")
+
+          // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.""", "daily scope")
+          once("        val streaks = members.associate { it.id to streakBefore(it.id) }\n        val onLeave = members.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = members.filter { it.id !in onLeave }",
+               "        val streaks = inScopeMembers.associate { it.id to streakBefore(it.id) }\n        val onLeave = inScopeMembers.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = inScopeMembers.filter { it.id !in onLeave }", "scope streaks")
+          const oldRest = `            // These are deliberately independent pools. Unfilled places are not transferred.
+              val eligibleStreaks = eligible.associate { it.id to (streaks[it.id] ?: 0) }
+              val pools = SchedulingPolicy.chooseRestPools(eligibleStreaks)
+              val memberById = eligible.associateBy { it.id }
+              val poolTwo = pools.twoOrMoreDays.mapNotNull { memberById[it] }
+              val poolOne = pools.exactlyOneDay.mapNotNull { memberById[it] }
+              if (poolTwo.size < 5) warnings += "本轮轮休不足：连续工作满两天的候选人员有 ${poolTwo.size} 人，目标为 5 人；不会从另一组补位。"
+              if (poolOne.size < 1) warnings += "本轮轮休不足：连续工作满一天的候选人员有 0 人，目标为 1 人；不会从另一组补位。"
+              val records = poolTwo.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "连续工作满两天") } +
+                  poolOne.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "连续工作满一天") }`;
+          const newRest = `            // Each personnel group gets its own 5+1 rest pool. Unfilled places are not transferred.
+              val records = eligible.groupBy { it.groupName }.flatMap { (groupName, groupMembers) ->
+                  val eligibleStreaks = groupMembers.associate { it.id to (streaks[it.id] ?: 0) }
+                  val pools = SchedulingPolicy.chooseRestPools(eligibleStreaks)
+                  val memberById = groupMembers.associateBy { it.id }
+                  val poolTwo = pools.twoOrMoreDays.mapNotNull { memberById[it] }
+                  val poolOne = pools.exactlyOneDay.mapNotNull { memberById[it] }
+                  if (poolTwo.size < 5) warnings += "$groupName 本轮轮休不足：连续工作满两天候选 ${poolTwo.size}/5 人，不从其他组补位。"
+                  if (poolOne.isEmpty()) warnings += "$groupName 本轮轮休不足：连续工作满一天候选 0/1 人，不从其他组补位。"
+                  poolTwo.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "$groupName · 连续工作满两天") } +
+                      poolOne.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "$groupName · 连续工作满一天") }
+              }`;
+          once(oldRest, newRest, "group rest pools")
+          const oldSlots = `        val available = eligible.filter { it.id !in restIds }
+              val configuredSlots = validBuildings.flatMap { building ->
+                  (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
+                      List(building.peoplePerFloor) { building.name to floor }
+                  }
+              }
+              if (configuredSlots.size != SchedulingPolicy.DAILY_ASSIGNMENT_TARGET) {
+                  warnings += "楼层配置共提供 ${configuredSlots.size} 个查寝位置，系统每日目标为 10 人；本次最多安排 10 人，请检查楼栋和每层人数设置。"
+              }
+              val slots = SchedulingPolicy.selectDailySlots(configuredSlots)`;
+          const newSlots = `        val available = eligible.filter { it.id !in restIds }
+              data class CheckSlot(val buildingId: Long, val buildingName: String, val groupName: String, val floor: Int)
+              val slots = validBuildings.flatMap { building ->
+                  (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
+                      List(building.peoplePerFloor) { CheckSlot(building.id, building.name, building.groupName, floor) }
+                  }
+              }.shuffled()`;
+          once(oldSlots, newSlots, "building-specific slots")
+          const oldAssign = `        val memberById = available.associateBy { it.id }
+              val ranked = rankedIds.mapNotNull { memberById[it] }
+
+              if (ranked.size < SchedulingPolicy.DAILY_ASSIGNMENT_TARGET) {
+                  if (available.size < SchedulingPolicy.DAILY_ASSIGNMENT_TARGET) {
+                      warnings += "可用人员不足：每日目标为 10 人，排除请假和轮休后只有 ${available.size} 人，已按可用人数生成部分名单。"
+                  } else {
+                      warnings += "本周可排人员不足：每日目标为 10 人，但符合周目标上限的只有 ${ranked.size} 人；已达到周目标或目标为 0 的人员不会被超额安排。"
+                  }
+              }
+
+              val assignments = slots.take(ranked.size).mapIndexed { index, slot ->
+                  val member = ranked[index]
+                  Assignment(date = dateText, memberId = member.id, memberName = member.name, buildingName = slot.first, floor = slot.second)
+              }`;
+          const newAssign = `        val memberById = available.associateBy { it.id }
+              val ranked = rankedIds.mapNotNull { memberById[it] }
+              val remaining = ranked.toMutableList()
+              val assignments = mutableListOf<Assignment>()
+              slots.forEach { slot ->
+                  val index = if (inspectionMode) remaining.indices.firstOrNull() else remaining.indexOfFirst { it.buildingId == slot.buildingId && it.groupName == slot.groupName }.takeIf { it >= 0 }
+                  if (index != null && index >= 0) {
+                      val member = remaining.removeAt(index)
+                      assignments += Assignment(date = dateText, memberId = member.id, memberName = member.name, buildingName = slot.buildingName, floor = slot.floor)
+                  }
+              }
+              if (assignments.size < slots.size) {
+                  val missing = slots.size - assignments.size
+                  warnings += if (inspectionMode) "大检查仍有 $missing 个位置无人可安排，请检查可用人员和周目标。" else "日常查寝有 $missing 个位置缺少对应楼栋/人员组的可用成员；系统不会跨楼栋串派，请检查人员归属、请假和周目标。"
+              }`;
+          once(oldAssign, newAssign, "building-matched assignments")
+          once("        members.forEach { member ->", "        inScopeMembers.forEach { member ->", "counter scope")
+          once("                else -> dao.resetWorkDaysFor(member.id)", "                else -> Unit // Not selected today; preserve this member's previous streak.", "preserve idle streak")
+          once('detail = "生成 ${assignments.size} 个任务、轮休 ${rested.size} 人；楼栋ID=${selectedBuildingIds.sorted().joinToString(",")}"',
+               'detail = "${if (inspectionMode) "大检查" else "日常查寝"}：生成 ${assignments.size} 个任务、轮休 ${rested.size} 人；楼栋ID=${selectedBuildingIds.sorted().joinToString(",")}"',
+               "mode audit detail")
+          p.write_text(s)
+
+          main = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          m = main.read_text()
+          m = m.replace('PrimaryButton("生成 / 重新抽选今日排班", onGenerate, modifier = Modifier)',
+                        'PrimaryButton(if (inspectionMode) "生成 / 重新抽选大检查排班" else "生成 / 重新抽选日常排班", onGenerate, modifier = Modifier)')
+          main.write_text(m)
+          print("Organization schema, daily building restrictions, cross-building inspection mode, and group-based 5+1 rest rules applied.")
+          PY
 
       - name: Fix adaptive launcher icon safe zone
         run: |
