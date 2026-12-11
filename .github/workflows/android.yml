@@ -410,6 +410,10 @@ jobs:
           p.write_text(s)
           PY
 
+
+      - name: Add bulk management center
+        run: python3 patches/add-bulk-management.py
+
       - name: Unify full-page scrolling and preserve tab positions
         run: python3 patches/unify-page-scrolling.py
 
