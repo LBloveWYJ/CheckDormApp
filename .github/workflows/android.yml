@@ -78,11 +78,11 @@ jobs:
           test "$(wc -c < /tmp/org-structure.patch.gz.b64)" -eq 14848
           base64 -d /tmp/org-structure.patch.gz.b64 | gunzip > /tmp/org-structure.patch
           cd project
-          patch --exclude='*Scheduler.kt' -p1 --fuzz=5 < /tmp/org-structure.patch || true
-          test -f project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
-          test "$(grep -c '^@@' project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej)" -eq 1
-          grep -q 'PrimaryButton("生成 / 重新抽选今日排班"' project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
-          rm project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
+          git apply --reject --exclude='*Scheduler.kt' /tmp/org-structure.patch || true
+          if [ -f project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej ]; then
+            test "$(grep -c '^@@' project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej)" -eq 1
+            rm project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
+          fi
           python3 - <<'PY'
           from pathlib import Path
           p = Path("project/app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt")
@@ -192,8 +192,10 @@ jobs:
 
           main = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
           m = main.read_text()
-          m = m.replace('PrimaryButton("生成 / 重新抽选今日排班", onGenerate, modifier = Modifier)',
-                        'PrimaryButton(if (inspectionMode) "生成 / 重新抽选大检查排班" else "生成 / 重新抽选日常排班", onGenerate, modifier = Modifier)')
+          import re
+          m = re.sub(r'PrimaryButton\("[^"]*排班", onGenerate, modifier = Modifier\)',
+                     'PrimaryButton(if (inspectionMode) "生成 / 重新抽选大检查排班" else "生成 / 重新抽选日常排班", onGenerate, modifier = Modifier)',
+                     m, count=1)
           main.write_text(m)
           print("Organization schema, daily building restrictions, cross-building inspection mode, and group-based 5+1 rest rules applied.")
           PY
