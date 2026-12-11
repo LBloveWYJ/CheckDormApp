@@ -52,6 +52,20 @@ jobs:
           base64 -d ../patches/daily-roster.patch.gz.b64 | gunzip > /tmp/daily-roster.patch
           git apply --check /tmp/daily-roster.patch
           git apply /tmp/daily-roster.patch
+      - name: Replace members screen with unified scrolling layout
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          replacement = Path("patches/MembersScreen.kt.txt").read_text()
+          text = source.read_text()
+          start = text.index("@Composable\\nprivate fun MembersScreen(")
+          end = text.index("@Composable\\nprivate fun BuildingsScreen(", start)
+          text = text[:start] + replacement + "\\n\\n" + text[end:]
+          source.write_text(text)
+          assert "LazyColumn(" in replacement and "ScreenColumn(modifier)" not in replacement
+          PY
+
       - name: Inspect patched UI and scheduler
         run: |
           sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/example/checkdorm/MainActivity.kt
