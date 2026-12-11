@@ -67,6 +67,10 @@ diff --git a/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicy
 index 3ca47ea..3b3c6f9 100644
 --- a/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
 +++ b/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
+diff --git a/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt b/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
+index 3ca47ea..3b3c6f9 100644
+--- a/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
++++ b/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
 @@ -8,6 +8,36 @@ import org.junit.Assert.assertTrue
  import org.junit.Test
  
