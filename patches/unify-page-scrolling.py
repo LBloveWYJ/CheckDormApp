@@ -4,6 +4,20 @@ import re
 p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
 s = p.read_text()
 
+# Imports required by the unified scrolling and saveable tab-state containers.
+required_imports = [
+    "import androidx.compose.foundation.rememberScrollState",
+    "import androidx.compose.foundation.verticalScroll",
+    "import androidx.compose.runtime.saveable.rememberSaveableStateHolder",
+]
+package_end = s.find("\\n", s.find("package "))
+if package_end < 0:
+    raise ValueError("Kotlin package declaration not found")
+for import_line in required_imports:
+    if import_line not in s:
+        s = s[:package_end + 1] + import_line + "\\n" + s[package_end + 1:]
+        package_end += len(import_line) + 1
+
 def match_pair(text, start, opening, closing):
     depth = 0
     in_string = False
