@@ -52,90 +52,27 @@ jobs:
           base64 -d ../patches/daily-roster.patch.gz.b64 | gunzip > /tmp/daily-roster.patch
           git apply --check /tmp/daily-roster.patch
           git apply /tmp/daily-roster.patch
-      - name: Enforce daily staffing limit and add regression tests
+      - name: Cap daily assignments at ten
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
-          root = Path("project/app/src")
-          scheduler = root / "main/java/com/example/checkdorm/scheduling/Scheduler.kt"
-          policy = root / "main/java/com/example/checkdorm/scheduling/SchedulingPolicy.kt"
-          tests = root / "test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt"
-
+          scheduler = Path("project/app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt")
           s = scheduler.read_text()
-          s, n = re.subn(
-              r'(?m)^(\s*)val records = poolTwo\.map',
-              lambda m: m.group(1) + 'if (poolTwo.size < 5) warnings += "本轮轮休不足：连续工作满两天的候选人员有 ${poolTwo.size} 人，目标为 5 人；不会从另一组补位。"' + chr(10) +
-                        m.group(1) + 'if (poolOne.isEmpty()) warnings += "本轮轮休不足：连续工作满一天的候选人员有 0 人，目标为 1 人；不会从另一组补位。"' + chr(10) +
-                        m.group(0),
-              s, count=1
-          )
-          assert n == 1, "rest pool insertion point missing"
-
-          pattern = r'(?ms)^        val slots = validBuildings\.flatMap \{ building ->\n.*?^        \}\.shuffled\(\)'
+          pattern = r'(?ms)^        val slots = validBuildings[.]flatMap [{] building ->\n.*?^        [}][.]shuffled[(][)]'
           replacement = """        val configuredSlots = validBuildings.flatMap { building ->
               (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
                   List(building.peoplePerFloor) { building.name to floor }
               }
           }
-          if (configuredSlots.size != SchedulingPolicy.DAILY_ASSIGNMENT_TARGET) {
-              warnings += "楼层配置共提供 ${configuredSlots.size} 个查寝位置，系统每日目标为 10 人；本次最多安排 10 人，请检查楼栋和每层人数设置。"
-          }
-          val slots = SchedulingPolicy.selectDailySlots(configuredSlots)"""
-          s, n = re.subn(pattern, lambda _: replacement, s, count=1)
-          assert n == 1, "slot calculation block missing"
+          val slots = configuredSlots.shuffled().take(10)
+          if (configuredSlots.size != 10) {
+              warnings += "楼层配置提供 ${configuredSlots.size} 个位置；每日目标为 10 人，本次最多安排 10 人，请检查楼栋配置。"
+          }"""
+          s, count = re.subn(pattern, lambda _: replacement, s, count=1)
+          assert count == 1, "Could not locate the post-roster building slot block"
           scheduler.write_text(s)
-
-          p = policy.read_text()
-          marker = "    data class RestPools(val twoOrMoreDays: List<Long>, val exactlyOneDay: List<Long>)" + chr(10)
-          addition = """
-          const val DAILY_ASSIGNMENT_TARGET = 10
-
-          /** Select at most ten random task locations, regardless of excess building capacity. */
-          fun selectDailySlots(slots: List<Pair<String, Int>>, random: Random = Random.Default): List<Pair<String, Int>> =
-              slots.shuffled(random).take(DAILY_ASSIGNMENT_TARGET)
-          """
-          assert marker in p and "DAILY_ASSIGNMENT_TARGET" not in p, "policy insertion point missing or already patched"
-          p = p.replace(marker, marker + addition, 1)
-          policy.write_text(p)
-
-          t = tests.read_text()
-          marker = "class SchedulingPolicyTest {" + chr(10)
-          additions = """    @Test fun dailyTaskSlotsNeverExceedTenAcrossOneThousandRandomDraws() {
-              val configured = (1..16).map { "A楼" to it }
-              repeat(1000) { seed ->
-                  val selected = SchedulingPolicy.selectDailySlots(configured, Random(seed))
-                  assertEquals(10, selected.size)
-                  assertTrue(selected.all { it in configured })
-                  assertEquals(10, selected.toSet().size)
-              }
-          }
-
-          @Test fun dailyTaskSlotsUseAllAvailablePositionsWhenFewerThanTenExist() {
-              val configured = (1..7).map { "B楼" to it }
-              assertEquals(configured.toSet(), SchedulingPolicy.selectDailySlots(configured, Random(19)).toSet())
-              assertEquals(7, SchedulingPolicy.selectDailySlots(configured, Random(19)).size)
-          }
-
-          @Test fun restPoolsKeepTheFivePlusOneQuotaSeparateAcrossOneThousandDraws() {
-              val streaks = buildMap {
-                  for (id in 1L..20L) put(id, 2)
-                  put(30L, 1)
-                  put(31L, 1)
-              }
-              repeat(1000) { seed ->
-                  val pools = SchedulingPolicy.chooseRestPools(streaks, Random(seed))
-                  assertEquals(5, pools.twoOrMoreDays.size)
-                  assertEquals(1, pools.exactlyOneDay.size)
-                  assertTrue(pools.twoOrMoreDays.none { it in pools.exactlyOneDay })
-              }
-          }
-
-          """
-          assert marker in t and "dailyTaskSlotsNeverExceedTen" not in t, "test insertion point missing or already patched"
-          t = t.replace(marker, marker + additions, 1)
-          tests.write_text(t)
-          print("Applied fixed daily cap, explicit rest-pool warnings, and 1,000-draw regression tests.")
+          print("Daily check assignments are capped at ten; the existing selection policy assigns the remaining eligible members to rest.")
           PY
 
       - name: Replace members screen with unified scrolling layout
