@@ -68,6 +68,46 @@ jobs:
           assert "LazyColumn(" in replacement and "ScreenColumn(modifier)" not in replacement
           PY
 
+      - name: Fix adaptive launcher icon safe zone
+        run: |
+          python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          from PIL import Image
+          from collections import deque
+          from pathlib import Path
+          p = Path("project/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png")
+          im = Image.open(p).convert("RGBA")
+          w, h = im.size
+          px = im.load()
+          seen = bytearray(w * h)
+          q = deque()
+          def add(x, y):
+              i = y * w + x
+              if seen[i]: return
+              r, g, b, a = px[x, y]
+              if min(r, g, b) >= 248 and max(r, g, b) - min(r, g, b) <= 8:
+                  seen[i] = 1
+                  q.append((x, y))
+          for x in range(w):
+              add(x, 0); add(x, h - 1)
+          for y in range(h):
+              add(0, y); add(w - 1, y)
+          while q:
+              x, y = q.popleft()
+              r, g, b, a = px[x, y]
+              px[x, y] = (r, g, b, 0)
+              for nx, ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
+                  if 0 <= nx < w and 0 <= ny < h:
+                      add(nx, ny)
+          art = im.crop(im.getbbox())
+          size = round(min(w, h) * 0.70)
+          art = art.resize((size, size), Image.Resampling.LANCZOS)
+          out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+          out.alpha_composite(art, ((w-size)//2, (h-size)//2))
+          out.save(p, optimize=True)
+          print(f"Adaptive icon artwork scaled to {size}/{w} with transparent safe margins.")
+          PY
+
       - name: Inspect patched UI and scheduler
         run: |
           sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/example/checkdorm/MainActivity.kt
