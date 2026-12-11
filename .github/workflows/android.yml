@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'CheckDormApp-source-v16.zip'
+      - 'CheckDormApp-source-v16*.zip'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -22,20 +22,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Check source archive
+      - name: Locate source archive
+        id: source
+        shell: bash
         run: |
-          test -f CheckDormApp-source-v16.zip || {
-            echo "::error::Missing CheckDormApp-source-v16.zip in repository root."
+          archive="$(find . -maxdepth 1 -type f -name 'CheckDormApp-source-v16*.zip' | head -n 1)"
+          if [ -z "$archive" ]; then
+            echo "::error::No V1.9.2 source ZIP found in repository root."
             exit 1
-          }
+          fi
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
 
       - name: Extract Android source
         run: |
           mkdir project
-          unzip -q CheckDormApp-source-v16.zip -d project
+          unzip -q "${{ steps.source.outputs.archive }}" -d project
           test -f project/settings.gradle.kts
           test -f project/app/build.gradle.kts
-          test -f project/.github/workflows/android.yml
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
