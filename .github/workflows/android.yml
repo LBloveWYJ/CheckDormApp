@@ -59,8 +59,10 @@ jobs:
           source = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
           replacement = Path("patches/MembersScreen.kt.txt").read_text()
           text = source.read_text()
-          start = text.index("@Composable\nprivate fun MembersScreen(")
-          end = text.index("@Composable\nprivate fun BuildingsScreen(", start)
+          member_pos = text.index("private fun MembersScreen(")
+          start = text.rfind("@Composable", 0, member_pos)
+          building_pos = text.index("private fun BuildingsScreen(", member_pos)
+          end = text.rfind("@Composable", 0, building_pos)
           text = text[:start] + replacement + "\n\n" + text[end:]
           source.write_text(text)
           assert "LazyColumn(" in replacement and "ScreenColumn(modifier)" not in replacement
