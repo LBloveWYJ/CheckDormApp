@@ -74,7 +74,9 @@ jobs:
 
       - name: Apply scalable organization and scheduling architecture
         run: |
-          base64 -d patches/org-structure-v2.patch.gz.b64 | gunzip > /tmp/org-structure.patch
+          cat patches/org-structure-v2.part1 patches/org-structure-v2.part2 patches/org-structure-v2.part3 patches/org-structure-v2.part4 > /tmp/org-structure.patch.gz.b64
+          test "$(wc -c < /tmp/org-structure.patch.gz.b64)" -eq 14848
+          base64 -d /tmp/org-structure.patch.gz.b64 | gunzip > /tmp/org-structure.patch
           cd project
           git apply --check --verbose /tmp/org-structure.patch
           git apply --verbose /tmp/org-structure.patch
