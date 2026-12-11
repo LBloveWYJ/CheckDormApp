@@ -290,8 +290,20 @@ jobs:
           dao.addRestCycle(RestCycle(dateText))
           if (rested.isNotEmpty()) dao.addRestRecords(rested)"""
           once(old_selection, new_selection, "group-aware daily selection")
-          once("        members.forEach { member ->", "        inScopeMembers.forEach { member ->", "counter scope")
-          once("                else -> dao.resetWorkDaysFor(member.id)", "                else -> Unit // Not selected today; preserve this member's previous streak.", "preserve idle streak")
+          old_counter = """        members.forEach { member ->
+              if (member.id in assignedIds) dao.setWorkDaysFor(member.id, 1)
+              else dao.resetWorkDaysFor(member.id)
+          }"""
+          new_counter = """        inScopeMembers.forEach { member ->
+              if (member.id in assignedIds) dao.setWorkDaysFor(member.id, 1)
+              else if (member.id in restIds) dao.resetWorkDaysFor(member.id)
+          }"""
+          once(old_counter, new_counter, "work/rest counters")
+          once('if (eligible.size < slots.size) {',
+               'if (assignments.size < slots.size) {', "slot shortage warning")
+          once('warnings += "可参与人员只有 ${eligible.size} 人，少于楼层任务名额 ${slots.size} 个；已安排全部可用人员。"',
+               'warnings += "已按楼栋归属生成 " + assignments.size + "/" + slots.size + " 个任务；不会跨楼栋串派，请检查人员归属和可用人数。"',
+               "slot shortage message")
           once('detail = "生成 ${assignments.size} 个任务、轮休 ${rested.size} 人；楼栋ID=${selectedBuildingIds.sorted().joinToString(",")}"',
                'detail = (if (inspectionMode) "大检查" else "日常查寝") + "：生成 " + assignments.size + " 个任务、轮休 " + rested.size + " 人；楼栋ID=" + selectedBuildingIds.sorted().joinToString(",")',
                "mode audit detail")
