@@ -61,7 +61,12 @@ index e13ac57..67b942d 100644
 +
      /**
       * Prioritize the lowest proportion of the member's weekly target completed.
-     * Members with no target or an already-met target are excluded. Randomization is
+      * Members with no target or an already-met target are excluded. Randomization is
+      * limited to equal progress ratios, so it never overrides the fairness ordering.
+diff --git a/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt b/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
+index 3ca47ea..3b3c6f9 100644
+--- a/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
++++ b/app/src/test/java/com/example/checkdorm/scheduling/SchedulingPolicyTest.kt
 @@ -8,6 +8,36 @@ import org.junit.Assert.assertTrue
  import org.junit.Test
  
