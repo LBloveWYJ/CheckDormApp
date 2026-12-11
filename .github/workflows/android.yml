@@ -41,6 +41,12 @@ jobs:
           test -f project/settings.gradle.kts
           test -f project/app/build.gradle.kts
 
+      - name: Enforce daily staffing limit and add regression tests
+        run: |
+          cd project
+          git apply --check ../patches/daily-ten-cap.patch
+          git apply ../patches/daily-ten-cap.patch
+
       - name: Apply UI improvements
         run: |
           base64 -d patches/ui-v2.patch.gz.b64 | gunzip > /tmp/ui-v2.patch
