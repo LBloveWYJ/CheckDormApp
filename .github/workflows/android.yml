@@ -54,8 +54,8 @@ jobs:
           s = scheduler.read_text()
           s, n = re.subn(
               r'(?m)^(\s*)val records = poolTwo\.map',
-              lambda m: m.group(1) + 'if (poolTwo.size < 5) warnings += "本轮轮休不足：连续工作满两天的候选人员有 ${poolTwo.size} 人，目标为 5 人；不会从另一组补位。"' + '\\n' +
-                        m.group(1) + 'if (poolOne.isEmpty()) warnings += "本轮轮休不足：连续工作满一天的候选人员有 0 人，目标为 1 人；不会从另一组补位。"' + '\\n' +
+              lambda m: m.group(1) + 'if (poolTwo.size < 5) warnings += "本轮轮休不足：连续工作满两天的候选人员有 ${poolTwo.size} 人，目标为 5 人；不会从另一组补位。"' + chr(10) +
+                        m.group(1) + 'if (poolOne.isEmpty()) warnings += "本轮轮休不足：连续工作满一天的候选人员有 0 人，目标为 1 人；不会从另一组补位。"' + chr(10) +
                         m.group(0),
               s, count=1
           )
@@ -76,7 +76,7 @@ jobs:
           scheduler.write_text(s)
 
           p = policy.read_text()
-          marker = "    data class RestPools(val twoOrMoreDays: List<Long>, val exactlyOneDay: List<Long>)\\n"
+          marker = "    data class RestPools(val twoOrMoreDays: List<Long>, val exactlyOneDay: List<Long>)" + chr(10)
           addition = """
           const val DAILY_ASSIGNMENT_TARGET = 10
 
@@ -89,7 +89,7 @@ jobs:
           policy.write_text(p)
 
           t = tests.read_text()
-          marker = "class SchedulingPolicyTest {\\n"
+          marker = "class SchedulingPolicyTest {" + chr(10)
           additions = """    @Test fun dailyTaskSlotsNeverExceedTenAcrossOneThousandRandomDraws() {
               val configured = (1..16).map { "A楼" to it }
               repeat(1000) { seed ->
