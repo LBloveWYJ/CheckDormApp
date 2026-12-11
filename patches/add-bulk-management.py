@@ -85,6 +85,7 @@ private fun BulkManagementScreen(
     var buildingGroup by remember { mutableStateOf("男生组") }
     var buildingGroupMenu by remember { mutableStateOf(false) }
     var confirmCreate by remember { mutableStateOf(false) }
+    var confirmUpdate by remember { mutableStateOf(false) }
 
     val visibleMembers = members.filter { showInactive || it.active }
     val selectedMembers = visibleMembers.filter { it.id in selectedIds }
@@ -147,7 +148,7 @@ private fun BulkManagementScreen(
                 }
             }
             OutlinedTextField(value = targetText, onValueChange = { targetText = it.filter(Char::isDigit).take(2) }, modifier = Modifier.fillMaxWidth(), label = { Text("每周查寝目标（留空则保持原值）") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            Button(onClick = { onBulkUpdate(selectedMembers, selectedGroup, selectedBuildingId, targetText.toIntOrNull()) }, enabled = selectedMembers.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = { confirmUpdate = true }, enabled = selectedMembers.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
                 Text("批量应用到 " + selectedMembers.size + " 人")
             }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
@@ -177,6 +178,21 @@ private fun BulkManagementScreen(
             Text(if (validBuildingConfig) "将创建 " + previewNames.size + " 栋：" + previewNames.joinToString("、") else "请填写前缀、有效编号范围和楼层参数；单次最多创建30栋。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = { confirmCreate = true }, enabled = validBuildingConfig, modifier = Modifier.fillMaxWidth()) { Text("预览并批量创建") }
         }
+    }
+    if (confirmUpdate) {
+        val destination = buildings.firstOrNull { it.id == selectedBuildingId }?.name ?: "未分配楼栋"
+        AlertDialog(
+            onDismissRequest = { confirmUpdate = false },
+            title = { Text("确认批量修改人员？") },
+            text = { Text("将修改 " + selectedMembers.size + " 名成员，统一归入" + selectedGroup + "、" + destination + "；" + (targetText.toIntOrNull()?.let { "每周目标设为" + it + "次。" } ?: "每个人的每周目标保持不变。") + "历史排班不会被改写。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onBulkUpdate(selectedMembers, selectedGroup, selectedBuildingId, targetText.toIntOrNull())
+                    confirmUpdate = false
+                }) { Text("确认修改") }
+            },
+            dismissButton = { TextButton(onClick = { confirmUpdate = false }) { Text("取消") } }
+        )
     }
     if (confirmCreate) {
         val namesAlreadyUsed = previewNames.filter { candidate -> buildings.any { it.name.trim().equals(candidate, ignoreCase = true) } }
