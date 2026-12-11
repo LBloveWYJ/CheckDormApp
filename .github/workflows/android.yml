@@ -233,7 +233,11 @@ jobs:
                   List(building.peoplePerFloor) { CheckSlot(building.id, building.name, building.groupName, floor) }
               }
           }.shuffled()"""
-          once(old_slots, new_slots, "building-specific slots")
+          slot_start = s.find("        val slots = validBuildings.flatMap")
+          slot_end_marker = "}.shuffled()"
+          slot_end = s.find(slot_end_marker, slot_start)
+          if slot_start < 0 or slot_end < 0: raise SystemExit("Scheduler patch could not locate configured building slots")
+          s = s[:slot_start] + new_slots + s[slot_end + len(slot_end_marker):]
           old_selection = """        val dailySelection = SchedulingPolicy.chooseDailySelection(eligible.map { it.id }, slots.size)
           val memberById = eligible.associateBy { it.id }
           val selectedMembers = dailySelection.working.mapNotNull { memberById[it] }
@@ -289,7 +293,11 @@ jobs:
           val restIds = rested.map { it.memberId }.toSet()
           dao.addRestCycle(RestCycle(dateText))
           if (rested.isNotEmpty()) dao.addRestRecords(rested)"""
-          once(old_selection, new_selection, "group-aware daily selection")
+          selection_start = s.find("        val dailySelection = SchedulingPolicy.chooseDailySelection")
+          selection_end_marker = "        if (rested.isNotEmpty()) dao.addRestRecords(rested)"
+          selection_end = s.find(selection_end_marker, selection_start)
+          if selection_start < 0 or selection_end < 0: raise SystemExit("Scheduler patch could not locate daily selection block")
+          s = s[:selection_start] + new_selection + s[selection_end + len(selection_end_marker):]
           old_counter = """        members.forEach { member ->
               if (member.id in assignedIds) dao.setWorkDaysFor(member.id, 1)
               else dao.resetWorkDaysFor(member.id)
