@@ -1,5 +1,5 @@
 @Composable
-private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments: List<Assignment>, rests: List<RestRecord>, leaves: List<LeavePeriod>, name: String, onName: (String) -> Unit, target: String, onTarget: (String) -> Unit, onAdd: () -> Unit, onDelete: (Member) -> Unit, onReactivate: (Member) -> Unit, onUpdateMember: (Member, String, Int) -> Unit) {
+private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments: List<Assignment>, rests: List<RestRecord>, leaves: List<LeavePeriod>, name: String, onName: (String) -> Unit, target: String, onTarget: (String) -> Unit, onAdd: () -> Unit, onBulkAdd: (List<Pair<String, Int>>) -> Unit, onDelete: (Member) -> Unit, onReactivate: (Member) -> Unit, onUpdateMember: (Member, String, Int) -> Unit) {
     var searchText by remember { mutableStateOf("") }
     var showInactive by remember { mutableStateOf(false) }
     var detailMember by remember { mutableStateOf<Member?>(null) }
@@ -7,6 +7,8 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
     var editingName by remember { mutableStateOf("") }
     var editingTarget by remember { mutableStateOf("3") }
     var confirmingMember by remember { mutableStateOf<Member?>(null) }
+    var showBulkAdd by remember { mutableStateOf(false) }
+    var bulkText by remember { mutableStateOf(\"\") }
     val visibleMembers = members.filter { (showInactive || it.active) && (searchText.isBlank() || it.name.contains(searchText.trim(), ignoreCase = true)) }
 
     LazyColumn(
@@ -20,6 +22,7 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
                 OutlinedTextField(name, onName, modifier = Modifier.fillMaxWidth(), label = { Text("成员姓名") }, singleLine = true, shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(target, onTarget, modifier = Modifier.fillMaxWidth(), label = { Text("每周查寝次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(14.dp))
                 PrimaryButton("添加成员", onAdd)
+                OutlinedButton(onClick = { bulkText = \"\"; showBulkAdd = true }, modifier = Modifier.fillMaxWidth()) { Text("批量添加人员") }
             }
         }
         item { Text("成员列表 · ${members.count { it.active }}名在用 / ${members.size}人", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
@@ -55,6 +58,45 @@ private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments
                 }
             }
         }
+    }
+
+
+    if (showBulkAdd) {
+        val existingNames = members.map { it.name.trim().lowercase() }.toSet()
+        val parsed = bulkText.lines().mapNotNull { line ->
+            val parts = line.trim().split(Regex("[,，\\t]"), limit = 2)
+            val personName = parts.firstOrNull()?.trim().orEmpty()
+            if (personName.isBlank()) null else {
+                val count = parts.getOrNull(1)?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 3
+                personName to count
+            }
+        }.distinctBy { it.first.lowercase() }.filterNot { it.first.lowercase() in existingNames }
+        AlertDialog(
+            onDismissRequest = { showBulkAdd = false },
+            title = { Text("批量添加人员") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("每行一人。可只填姓名，也可用逗号或 Tab 分隔每周查寝次数；未填写时默认 3 次。重复姓名会自动跳过。")
+                    OutlinedTextField(
+                        value = bulkText,
+                        onValueChange = { bulkText = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp, max = 280.dp),
+                        placeholder = { Text("张三\\n李四\\n王五,3") },
+                        minLines = 5,
+                        maxLines = 10
+                    )
+                    Text("识别到 ${parsed.size} 名新成员", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = parsed.isNotEmpty(), onClick = {
+                    onBulkAdd(parsed)
+                    showBulkAdd = false
+                    bulkText = ""
+                }) { Text("导入 ${parsed.size} 人") }
+            },
+            dismissButton = { TextButton(onClick = { showBulkAdd = false }) { Text("取消") } }
+        )
     }
 
     detailMember?.let { member ->
