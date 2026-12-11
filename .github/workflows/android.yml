@@ -79,39 +79,150 @@ jobs:
           base64 -d /tmp/org-structure.patch.gz.b64 | gunzip > /tmp/org-structure.patch
           cd project
           git apply --reject --exclude='*Scheduler.kt' /tmp/org-structure.patch || true
-          if [ -f project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej ]; then
-            test "$(grep -c '^@@' project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej)" -eq 1
-            rm project/app/src/main/java/com/example/checkdorm/MainActivity.kt.rej
-          fi
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("project/app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt")
+          import re
+          import textwrap
+
+          main = Path("app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          m = main.read_text()
+          old_sig = "message: String, selectedBuildingIds: Set<Long>, onToggleBuilding: (Long) -> Unit, onGenerate: () -> Unit"
+          new_sig = "message: String, selectedBuildingIds: Set<Long>, onToggleBuilding: (Long) -> Unit, inspectionMode: Boolean, onInspectionMode: (Boolean) -> Unit, onGenerate: () -> Unit"
+          if old_sig in m:
+              m = m.replace(old_sig, new_sig, 1)
+
+          home_start = m.index("private fun HomeScreen(")
+          home_end = m.index("@Composable", home_start + 20)
+          home = m[home_start:home_end]
+          if "排班模式" not in home:
+              token = "        SoftCard {\n"
+              pos = m.index(token, home_start)
+              mode = """        SoftCard {
+                      Text("排班模式", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                      SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                          SegmentedButton(selected = !inspectionMode, onClick = { onInspectionMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("日常查寝") }
+                          SegmentedButton(selected = inspectionMode, onClick = { onInspectionMode(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("大检查") }
+                      }
+                      Text(if (inspectionMode) "大检查：允许跨楼栋、跨楼层调配人员。" else "日常：人员只能检查自己所属的楼栋，且人员组必须与楼栋匹配。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+          """
+              m = m[:pos] + mode + m[pos + len(token):]
+          m = re.sub(r'PrimaryButton\("[^"]*排班", onGenerate, modifier = Modifier\)',
+                     'PrimaryButton(if (inspectionMode) "生成 / 重新抽选大检查排班" else "生成 / 重新抽选日常排班", onGenerate, modifier = Modifier)',
+                     m, count=1)
+
+          org_screen = """
+          @Composable
+          private fun OrganizationScreen(
+              modifier: Modifier, members: List<Member>, buildings: List<Building>, logs: List<MemberChangeLog>,
+              onMemberUpdate: (Member, String, Long?) -> Unit, onBuildingGroup: (Building, String) -> Unit
+          ) {
+              var expandedMember by remember { mutableStateOf<Long?>(null) }
+              var expandedBuilding by remember { mutableStateOf<Long?>(null) }
+              val groups = listOf("男生组", "女生组")
+              ScreenColumn(modifier) {
+                  PageHeading("组织架构", "人员组、楼栋归属与变更历史")
+                  SoftCard {
+                      Text("组织概览", fontWeight = FontWeight.SemiBold)
+                      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                          StatCard(members.count { it.active && it.groupName == "男生组" }.toString(), "男生在用", Modifier.weight(1f))
+                          StatCard(members.count { it.active && it.groupName == "女生组" }.toString(), "女生在用", Modifier.weight(1f))
+                          StatCard(members.count { it.active && it.buildingId == null }.toString(), "未分配楼栋", Modifier.weight(1f))
+                      }
+                      Text("新成员先在人员页添加，再在这里指定人员组和所属楼栋。未分配楼栋的成员不会进入日常排班。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                  }
+                  Text("楼栋归属", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                  buildings.forEach { building ->
+                      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                          Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                              Column(Modifier.weight(1f)) {
+                                  Text(building.name, fontWeight = FontWeight.Medium)
+                                  Text(building.groupName + " · " + building.firstCheckFloor + "-" + building.lastCheckFloor + "层", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                              }
+                              Box {
+                                  TextButton(onClick = { expandedBuilding = if (expandedBuilding == building.id) null else building.id }) { Text("调整组别") }
+                                  DropdownMenu(expanded = expandedBuilding == building.id, onDismissRequest = { expandedBuilding = null }) {
+                                      groups.forEach { group -> DropdownMenuItem(text = { Text(group) }, onClick = { expandedBuilding = null; onBuildingGroup(building, group) }) }
+                                  }
+                              }
+                          }
+                      }
+                  }
+                  Text("人员归属", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                  members.forEach { member ->
+                      val buildingName = buildings.firstOrNull { it.id == member.buildingId }?.name ?: "未分配楼栋"
+                      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                          Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                              Column(Modifier.weight(1f)) {
+                                  Text(member.name, fontWeight = FontWeight.SemiBold)
+                                  Text(member.groupName + " · " + buildingName + " · " + if (member.active) "在用" else "已停用", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                              }
+                              Box {
+                                  TextButton(onClick = { expandedMember = if (expandedMember == member.id) null else member.id }) { Text("调整归属") }
+                                  DropdownMenu(expanded = expandedMember == member.id, onDismissRequest = { expandedMember = null }) {
+                                      groups.forEach { group -> DropdownMenuItem(text = { Text("设为" + group) }, onClick = { expandedMember = null; onMemberUpdate(member, group, member.buildingId) }) }
+                                      Divider()
+                                      buildings.filter { it.enabled }.forEach { building ->
+                                          DropdownMenuItem(text = { Text("归属" + building.name + " · " + building.groupName) }, onClick = { expandedMember = null; onMemberUpdate(member, building.groupName, building.id) })
+                                      }
+                                      DropdownMenuItem(text = { Text("清除楼栋归属") }, onClick = { expandedMember = null; onMemberUpdate(member, member.groupName, null) })
+                                  }
+                              }
+                          }
+                      }
+                  }
+                  Text("人员变更历史 · " + logs.size + "条", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                  if (logs.isEmpty()) Text("新版本开始记录人员加入、调组和楼栋调动。", color = AppleSecondary)
+                  logs.take(100).forEach { log ->
+                      Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                          Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                              Text(log.memberName + " · " + log.changeType, fontWeight = FontWeight.Medium)
+                              Text("生效日期：" + log.effectiveDate, color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                              if (log.beforeValue.isNotBlank() || log.afterValue.isNotBlank()) Text(log.beforeValue + " → " + log.afterValue, style = MaterialTheme.typography.bodySmall)
+                              if (log.note.isNotBlank()) Text(log.note, color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                          }
+                      }
+                  }
+              }
+          }
+
+          """
+          marker = "@Composable\nprivate fun MembersScreen("
+          if "private fun OrganizationScreen(" not in m:
+              if marker not in m:
+                  raise SystemExit("Could not locate MembersScreen insertion point")
+              m = m.replace(marker, org_screen + marker, 1)
+          main.write_text(m)
+
+          p = Path("app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt")
           s = p.read_text()
           def once(old, new, label):
               global s
               if old not in s:
-                  raise SystemExit(f"Scheduler patch could not find: {label}")
+                  raise SystemExit("Scheduler patch could not find: " + label)
               s = s.replace(old, new, 1)
 
           once("weekEnd: LocalDate\n    ): Result", "weekEnd: LocalDate,\n        inspectionMode: Boolean = false\n    ): Result", "mode parameter")
           once("        val members = dao.activeMembers()\n        val buildings = dao.activeBuildings().filter { it.id in selectedBuildingIds }",
                "        val allActiveMembers = dao.activeMembers()\n        val allActiveBuildings = dao.activeBuildings()\n        val buildings = allActiveBuildings.filter { it.id in selectedBuildingIds }", "member/building source")
+          scope = textwrap.dedent("""\
+              val inScopeMembers = if (inspectionMode) allActiveMembers else allActiveMembers.filter { member ->
+                  val building = validBuildings.firstOrNull { it.id == member.buildingId }
+                  building != null && building.groupName == member.groupName
+              }
+              val unassigned = allActiveMembers.count { member ->
+                  val building = allActiveBuildings.firstOrNull { it.id == member.buildingId }
+                  member.buildingId == null || building == null || building.groupName != member.groupName
+              }
+              if (!inspectionMode && unassigned > 0) warnings += unassigned.toString() + " 名成员未分配到有效楼栋，或人员组与楼栋组别不一致，已排除日常排班。请到「组织」页面完成归属。"
+              if (inScopeMembers.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), warnings + "当前模式下没有符合楼栋归属的人员，请先完善组织架构；大检查模式可跨楼栋调度。")
+          """)
           once("        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.",
-               """        val inScopeMembers = if (inspectionMode) allActiveMembers else allActiveMembers.filter { member ->
-              val building = validBuildings.firstOrNull { it.id == member.buildingId }
-              building != null && building.groupName == member.groupName
-          }
-          val unassigned = allActiveMembers.count { member ->
-              val building = allActiveBuildings.firstOrNull { it.id == member.buildingId }
-              member.buildingId == null || building == null || building.groupName != member.groupName
-          }
-          if (!inspectionMode && unassigned > 0) warnings += "$unassigned 名成员未分配到有效楼栋，或人员组与楼栋组别不一致，已排除日常排班。请到「组织」页面完成归属。"
-          if (inScopeMembers.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), warnings + "当前模式下没有符合楼栋归属的人员，请先完善组织架构；大检查模式可跨楼栋调度。")
-
-          // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.""", "daily scope")
+               textwrap.indent(scope, "        ") + "\n        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.", "daily scope")
           once("        val streaks = members.associate { it.id to streakBefore(it.id) }\n        val onLeave = members.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = members.filter { it.id !in onLeave }",
                "        val streaks = inScopeMembers.associate { it.id to streakBefore(it.id) }\n        val onLeave = inScopeMembers.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = inScopeMembers.filter { it.id !in onLeave }", "scope streaks")
-          const oldRest = `            // These are deliberately independent pools. Unfilled places are not transferred.
+
+          old_rest = textwrap.indent(textwrap.dedent("""\
+              // These are deliberately independent pools. Unfilled places are not transferred.
               val eligibleStreaks = eligible.associate { it.id to (streaks[it.id] ?: 0) }
               val pools = SchedulingPolicy.chooseRestPools(eligibleStreaks)
               val memberById = eligible.associateBy { it.id }
@@ -120,21 +231,26 @@ jobs:
               if (poolTwo.size < 5) warnings += "本轮轮休不足：连续工作满两天的候选人员有 ${poolTwo.size} 人，目标为 5 人；不会从另一组补位。"
               if (poolOne.size < 1) warnings += "本轮轮休不足：连续工作满一天的候选人员有 0 人，目标为 1 人；不会从另一组补位。"
               val records = poolTwo.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "连续工作满两天") } +
-                  poolOne.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "连续工作满一天") }`;
-          const newRest = `            // Each personnel group gets its own 5+1 rest pool. Unfilled places are not transferred.
+                  poolOne.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "连续工作满一天") }
+          """), "            ").rstrip()
+          new_rest = textwrap.indent(textwrap.dedent("""\
+              // Each personnel group has an independent 5+1 rest pool. Unfilled places are not transferred.
               val records = eligible.groupBy { it.groupName }.flatMap { (groupName, groupMembers) ->
                   val eligibleStreaks = groupMembers.associate { it.id to (streaks[it.id] ?: 0) }
                   val pools = SchedulingPolicy.chooseRestPools(eligibleStreaks)
                   val memberById = groupMembers.associateBy { it.id }
                   val poolTwo = pools.twoOrMoreDays.mapNotNull { memberById[it] }
                   val poolOne = pools.exactlyOneDay.mapNotNull { memberById[it] }
-                  if (poolTwo.size < 5) warnings += "$groupName 本轮轮休不足：连续工作满两天候选 ${poolTwo.size}/5 人，不从其他组补位。"
-                  if (poolOne.isEmpty()) warnings += "$groupName 本轮轮休不足：连续工作满一天候选 0/1 人，不从其他组补位。"
-                  poolTwo.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "$groupName · 连续工作满两天") } +
-                      poolOne.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = "$groupName · 连续工作满一天") }
-              }`;
-          once(oldRest, newRest, "group rest pools")
-          const oldSlots = `        val available = eligible.filter { it.id !in restIds }
+                  if (poolTwo.size < 5) warnings += groupName + " 本轮轮休不足：连续工作满两天候选 " + poolTwo.size + "/5 人，不从其他组补位。"
+                  if (poolOne.isEmpty()) warnings += groupName + " 本轮轮休不足：连续工作满一天候选 0/1 人，不从其他组补位。"
+                  poolTwo.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = groupName + " · 连续工作满两天") } +
+                      poolOne.map { RestRecord(date = dateText, memberId = it.id, memberName = it.name, sourceGroup = groupName + " · 连续工作满一天") }
+              }
+          """), "            ").rstrip()
+          once(old_rest, new_rest, "group rest pools")
+
+          old_slots = textwrap.indent(textwrap.dedent("""\
+              val available = eligible.filter { it.id !in restIds }
               val configuredSlots = validBuildings.flatMap { building ->
                   (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
                       List(building.peoplePerFloor) { building.name to floor }
@@ -143,16 +259,21 @@ jobs:
               if (configuredSlots.size != SchedulingPolicy.DAILY_ASSIGNMENT_TARGET) {
                   warnings += "楼层配置共提供 ${configuredSlots.size} 个查寝位置，系统每日目标为 10 人；本次最多安排 10 人，请检查楼栋和每层人数设置。"
               }
-              val slots = SchedulingPolicy.selectDailySlots(configuredSlots)`;
-          const newSlots = `        val available = eligible.filter { it.id !in restIds }
+              val slots = SchedulingPolicy.selectDailySlots(configuredSlots)
+          """), "        ").rstrip()
+          new_slots = textwrap.indent(textwrap.dedent("""\
+              val available = eligible.filter { it.id !in restIds }
               data class CheckSlot(val buildingId: Long, val buildingName: String, val groupName: String, val floor: Int)
               val slots = validBuildings.flatMap { building ->
                   (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
                       List(building.peoplePerFloor) { CheckSlot(building.id, building.name, building.groupName, floor) }
                   }
-              }.shuffled()`;
-          once(oldSlots, newSlots, "building-specific slots")
-          const oldAssign = `        val memberById = available.associateBy { it.id }
+              }.shuffled()
+          """), "        ").rstrip()
+          once(old_slots, new_slots, "building-specific slots")
+
+          old_assign = textwrap.indent(textwrap.dedent("""\
+              val memberById = available.associateBy { it.id }
               val ranked = rankedIds.mapNotNull { memberById[it] }
 
               if (ranked.size < SchedulingPolicy.DAILY_ASSIGNMENT_TARGET) {
@@ -166,8 +287,10 @@ jobs:
               val assignments = slots.take(ranked.size).mapIndexed { index, slot ->
                   val member = ranked[index]
                   Assignment(date = dateText, memberId = member.id, memberName = member.name, buildingName = slot.first, floor = slot.second)
-              }`;
-          const newAssign = `        val memberById = available.associateBy { it.id }
+              }
+          """), "        ").rstrip()
+          new_assign = textwrap.indent(textwrap.dedent("""\
+              val memberById = available.associateBy { it.id }
               val ranked = rankedIds.mapNotNull { memberById[it] }
               val remaining = ranked.toMutableList()
               val assignments = mutableListOf<Assignment>()
@@ -180,24 +303,21 @@ jobs:
               }
               if (assignments.size < slots.size) {
                   val missing = slots.size - assignments.size
-                  warnings += if (inspectionMode) "大检查仍有 $missing 个位置无人可安排，请检查可用人员和周目标。" else "日常查寝有 $missing 个位置缺少对应楼栋/人员组的可用成员；系统不会跨楼栋串派，请检查人员归属、请假和周目标。"
-              }`;
-          once(oldAssign, newAssign, "building-matched assignments")
+                  warnings += if (inspectionMode) "大检查仍有 " + missing + " 个位置无人可安排，请检查可用人员和周目标。" else "日常查寝有 " + missing + " 个位置缺少对应楼栋/人员组的可用成员；系统不会跨楼栋串派，请检查人员归属、请假和周目标。"
+              }
+          """), "        ").rstrip()
+          once(old_assign, new_assign, "building-matched assignments")
           once("        members.forEach { member ->", "        inScopeMembers.forEach { member ->", "counter scope")
           once("                else -> dao.resetWorkDaysFor(member.id)", "                else -> Unit // Not selected today; preserve this member's previous streak.", "preserve idle streak")
           once('detail = "生成 ${assignments.size} 个任务、轮休 ${rested.size} 人；楼栋ID=${selectedBuildingIds.sorted().joinToString(",")}"',
-               'detail = "${if (inspectionMode) "大检查" else "日常查寝"}：生成 ${assignments.size} 个任务、轮休 ${rested.size} 人；楼栋ID=${selectedBuildingIds.sorted().joinToString(",")}"',
+               'detail = (if (inspectionMode) "大检查" else "日常查寝") + "：生成 " + assignments.size + " 个任务、轮休 " + rested.size + " 人；楼栋ID=" + selectedBuildingIds.sorted().joinToString(",")',
                "mode audit detail")
           p.write_text(s)
+          print("Organization, building-bound daily scheduling, cross-building inspection and per-group 5+1 rest rules applied.")
 
-          main = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
-          m = main.read_text()
-          import re
-          m = re.sub(r'PrimaryButton\("[^"]*排班", onGenerate, modifier = Modifier\)',
-                     'PrimaryButton(if (inspectionMode) "生成 / 重新抽选大检查排班" else "生成 / 重新抽选日常排班", onGenerate, modifier = Modifier)',
-                     m, count=1)
-          main.write_text(m)
-          print("Organization schema, daily building restrictions, cross-building inspection mode, and group-based 5+1 rest rules applied.")
+          reject = Path("app/src/main/java/com/example/checkdorm/MainActivity.kt.rej")
+          if reject.exists():
+              reject.unlink()
           PY
 
       - name: Fix adaptive launcher icon safe zone
