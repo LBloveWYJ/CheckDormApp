@@ -128,6 +128,9 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Unify full-page scrolling and preserve tab positions
+        run: python3 patches/unify-page-scrolling.py
+
       - name: Inspect patched UI and scheduler
         run: |
           sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/example/checkdorm/MainActivity.kt
