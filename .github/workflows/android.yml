@@ -218,9 +218,14 @@ jobs:
           """)
           once("        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.",
                textwrap.indent(scope, "        ") + "\n        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.", "daily scope")
-          pattern = r"(?m)^        val streaks = .*\n        val onLeave = .*\n        val eligible = .*$"
-          s, count = re.subn(pattern, "        val streaks = inScopeMembers.associate { it.id to streakBefore(it.id) }\\n        val onLeave = inScopeMembers.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\\n        val eligible = inScopeMembers.filter { it.id !in onLeave }", s, count=1)
-          if count != 1: raise SystemExit("Scheduler patch could not find: scope streaks")
+          start = s.find("val streaks =")
+          if start < 0: raise SystemExit("Scheduler patch could not find: streaks declaration")
+          line_start = s.rfind("\n", 0, start) + 1
+          eligible_start = s.find("val eligible =", start)
+          line_end = s.find("\n", eligible_start)
+          if eligible_start < 0 or line_end < 0: raise SystemExit("Scheduler patch could not find: eligible declaration")
+          replacement = "        val streaks = inScopeMembers.associate { it.id to streakBefore(it.id) }\n        val onLeave = inScopeMembers.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = inScopeMembers.filter { it.id !in onLeave }"
+          s = s[:line_start] + replacement + s[line_end:]
 
           old_rest = textwrap.indent(textwrap.dedent("""\
               // These are deliberately independent pools. Unfilled places are not transferred.
