@@ -218,7 +218,7 @@ jobs:
           """)
           once("        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.",
                textwrap.indent(scope, "        ") + "\n        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.", "daily scope")
-          pattern = r"(?m)^        val streaks = members\.associate.*\n        val onLeave = members\.filter.*\n        val eligible = members\.filter.*$"
+          pattern = r"(?m)^        val streaks = .*\n        val onLeave = .*\n        val eligible = .*$"
           s, count = re.subn(pattern, "        val streaks = inScopeMembers.associate { it.id to streakBefore(it.id) }\\n        val onLeave = inScopeMembers.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\\n        val eligible = inScopeMembers.filter { it.id !in onLeave }", s, count=1)
           if count != 1: raise SystemExit("Scheduler patch could not find: scope streaks")
 
