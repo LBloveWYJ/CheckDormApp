@@ -1,6 +1,6 @@
 --- a/app/src/main/java/com/example/checkdorm/MainActivity.kt
 +++ b/app/src/main/java/com/example/checkdorm/MainActivity.kt
-@@ -144,8 +144,8 @@
+@@ -144,6 +144,6 @@
                          selected = tab == i,
                          onClick = { tab = i },
 -                        icon = { Icon(icons[i], contentDescription = label) },
