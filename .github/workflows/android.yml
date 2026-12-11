@@ -108,6 +108,26 @@ jobs:
           print(f"Adaptive icon artwork scaled to {size}/{w} with transparent safe margins.")
           PY
 
+      - name: Wire bulk member import to local database
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          s = p.read_text()
+          old = "                }, onDelete = { m -> scope.launch {"
+          new = """                }, onBulkAdd = { people -> scope.launch {
+                      people.forEach { (personName, target) ->
+                          dao.addMember(Member(name = personName, weeklyTarget = target))
+                      }
+                      message = "已批量添加 ${people.size} 名成员。"
+                  } },
+                  onDelete = { m -> scope.launch {"""
+          if old not in s:
+              raise SystemExit("Could not locate MembersScreen callback insertion point")
+          s = s.replace(old, new, 1)
+          p.write_text(s)
+          PY
+
       - name: Inspect patched UI and scheduler
         run: |
           sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/example/checkdorm/MainActivity.kt
