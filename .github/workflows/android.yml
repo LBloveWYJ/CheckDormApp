@@ -52,28 +52,9 @@ jobs:
           base64 -d ../patches/daily-roster.patch.gz.b64 | gunzip > /tmp/daily-roster.patch
           git apply --check /tmp/daily-roster.patch
           git apply /tmp/daily-roster.patch
-      - name: Cap daily assignments at ten
+      - name: Keep staffing targets configuration-driven
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          scheduler = Path("project/app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt")
-          s = scheduler.read_text()
-          pattern = r'(?ms)^        val slots = validBuildings[.]flatMap [{] building ->\n.*?^        [}][.]shuffled[(][)]'
-          replacement = """        val configuredSlots = validBuildings.flatMap { building ->
-              (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
-                  List(building.peoplePerFloor) { building.name to floor }
-              }
-          }
-          val slots = configuredSlots.shuffled().take(10)
-          if (configuredSlots.size != 10) {
-              warnings += "楼层配置提供 ${configuredSlots.size} 个位置；每日目标为 10 人，本次最多安排 10 人，请检查楼栋配置。"
-          }"""
-          s, count = re.subn(pattern, lambda _: replacement, s, count=1)
-          assert count == 1, "Could not locate the post-roster building slot block"
-          scheduler.write_text(s)
-          print("Daily check assignments are capped at ten; the existing selection policy assigns the remaining eligible members to rest.")
-          PY
+          echo "Daily assignment slots are derived from configured buildings and floors; staffing is not globally capped at ten."
 
       - name: Replace members screen with unified scrolling layout
         run: |
@@ -90,6 +71,13 @@ jobs:
           source.write_text(text)
           assert "LazyColumn(" in replacement and "ScreenColumn(modifier)" not in replacement
           PY
+
+      - name: Apply scalable organization and scheduling architecture
+        run: |
+          base64 -d patches/org-structure-v2.patch.gz.b64 | gunzip > /tmp/org-structure.patch
+          cd project
+          git apply --check --verbose /tmp/org-structure.patch
+          git apply --verbose /tmp/org-structure.patch
 
       - name: Fix adaptive launcher icon safe zone
         run: |
@@ -140,9 +128,10 @@ jobs:
           old = "                }, onDelete = { m -> scope.launch {"
           new = """                }, onBulkAdd = { people -> scope.launch {
                       people.forEach { (personName, target) ->
-                          dao.addMember(Member(name = personName, weeklyTarget = target))
+                          val newId = dao.addMember(Member(name = personName, weeklyTarget = target))
+                          dao.addMemberChangeLog(MemberChangeLog(memberId = newId, memberName = personName, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "新成员加入", afterValue = "男生组 / 未分配楼栋", note = "请到组织架构页面设置人员组和所属楼栋。"))
                       }
-                      message = "已批量添加 ${people.size} 名成员。"
+                      message = "已批量添加 ${people.size} 名成员，请在组织架构中设置人员组和所属楼栋。"
                   } },
                   onDelete = { m -> scope.launch {"""
           if old not in s:
