@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'CheckDormApp-source-v16*.zip'
+      - 'patches/**'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -39,6 +40,11 @@ jobs:
           unzip -q "${{ steps.source.outputs.archive }}" -d project
           test -f project/settings.gradle.kts
           test -f project/app/build.gradle.kts
+
+      - name: Apply UI improvements
+        run: |
+          git apply --check patches/home-today-scroll.patch
+          git apply patches/home-today-scroll.patch
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
