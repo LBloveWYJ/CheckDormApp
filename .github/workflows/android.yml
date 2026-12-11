@@ -417,6 +417,12 @@ jobs:
       - name: Unify full-page scrolling and preserve tab positions
         run: python3 patches/unify-page-scrolling.py
 
+      - name: Apply interaction fixes (date picker, back-to-home, state saving, keyboard avoidance)
+        run: |
+          cd project
+          git apply --check ../patches/interaction-fix.patch
+          git apply ../patches/interaction-fix.patch
+
       - name: Inspect patched UI and scheduler
         run: |
           sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/example/checkdorm/MainActivity.kt
