@@ -1,0 +1,11 @@
+--- a/app/src/main/java/com/example/checkdorm/MainActivity.kt
++++ b/app/src/main/java/com/example/checkdorm/MainActivity.kt
+@@ -144,8 +144,8 @@
+                         selected = tab == i,
+                         onClick = { tab = i },
+-                        icon = { Icon(icons[i], contentDescription = label) },
+-                        label = { Text(label) },
++                        icon = { Icon(icons[i], contentDescription = label, modifier = Modifier.size(22.dp)) },
++                        label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
+                         colors = NavigationBarItemDefaults.colors(selectedIconColor = AppleBlue, selectedTextColor = AppleBlue, indicatorColor = Color(0x1A007AFF))
+                     )
