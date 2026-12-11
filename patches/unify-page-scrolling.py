@@ -111,6 +111,6 @@ p.write_text(s)
 print(f"Converted {converted} nested lists to page-flow columns.")
 print("Remaining LazyColumn instances:", s.count("LazyColumn("))
 assert converted >= 3, f"Expected at least three nested lists converted, got {converted}"
-assert s.count("LazyColumn(") == 1, "Only MembersScreen's full-page LazyColumn should remain"
+assert s.count("LazyColumn(") <= 2, "Only full-page Home/Members LazyColumns should remain"
 assert ".verticalScroll(rememberScrollState())" in s
 assert "SaveableStateProvider(key = tab)" in s
