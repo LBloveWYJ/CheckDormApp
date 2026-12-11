@@ -12,7 +12,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: android-build-${{ github.ref }}
+  group: android-build-${{ github.ref }}-v2
   cancel-in-progress: true
 
 jobs:
