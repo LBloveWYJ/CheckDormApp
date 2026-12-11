@@ -1,0 +1,94 @@
+@Composable
+private fun MembersScreen(modifier: Modifier, members: List<Member>, assignments: List<Assignment>, rests: List<RestRecord>, leaves: List<LeavePeriod>, name: String, onName: (String) -> Unit, target: String, onTarget: (String) -> Unit, onAdd: () -> Unit, onDelete: (Member) -> Unit, onReactivate: (Member) -> Unit, onUpdateMember: (Member, String, Int) -> Unit) {
+    var searchText by remember { mutableStateOf("") }
+    var showInactive by remember { mutableStateOf(false) }
+    var detailMember by remember { mutableStateOf<Member?>(null) }
+    var editingMember by remember { mutableStateOf<Member?>(null) }
+    var editingName by remember { mutableStateOf("") }
+    var editingTarget by remember { mutableStateOf("3") }
+    var confirmingMember by remember { mutableStateOf<Member?>(null) }
+    val visibleMembers = members.filter { (showInactive || it.active) && (searchText.isBlank() || it.name.contains(searchText.trim(), ignoreCase = true)) }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(bottom = 40.dp)
+    ) {
+        item { PageHeading("人员管理", "维护成员名单与个人每周任务次数") }
+        item {
+            SoftCard {
+                OutlinedTextField(name, onName, modifier = Modifier.fillMaxWidth(), label = { Text("成员姓名") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+                OutlinedTextField(target, onTarget, modifier = Modifier.fillMaxWidth(), label = { Text("每周查寝次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(14.dp))
+                PrimaryButton("添加成员", onAdd)
+            }
+        }
+        item { Text("成员列表 · ${members.count { it.active }}名在用 / ${members.size}人", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold) }
+        item {
+            OutlinedTextField(value = searchText, onValueChange = { searchText = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, leadingIcon = { Icon(Icons.Default.Search, contentDescription = "搜索") }, placeholder = { Text("搜索姓名") }, shape = RoundedCornerShape(14.dp))
+        }
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = !showInactive, onClick = { showInactive = false }, label = { Text("仅在用") })
+                Spacer(Modifier.width(8.dp))
+                FilterChip(selected = showInactive, onClick = { showInactive = true }, label = { Text("全部成员") })
+            }
+        }
+        if (visibleMembers.isEmpty()) item { Text(if (members.isEmpty()) "还没有成员，请先添加人员。" else "没有找到符合条件的成员。", color = AppleSecondary, modifier = Modifier.padding(vertical = 20.dp)) }
+        items(visibleMembers, key = { it.id }) { m ->
+            Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(0.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Surface(shape = RoundedCornerShape(50), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Icon(Icons.Default.Person, contentDescription = "成员", modifier = Modifier.padding(9.dp))
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(m.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                            Text("每周目标 ${m.weeklyTarget} 次 · 连续工作 ${m.consecutiveWorkDays} 天 · ${if (m.active) "启用" else "已停用"}", style = MaterialTheme.typography.bodySmall, color = AppleSecondary)
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = { detailMember = m }) { Text("详情") }
+                        TextButton(onClick = { editingMember = m; editingName = m.name; editingTarget = m.weeklyTarget.toString() }) { Text("编辑") }
+                        TextButton(onClick = { if (m.active) confirmingMember = m else onReactivate(m) }) { Text(if (m.active) "停用" else "启用") }
+                    }
+                }
+            }
+        }
+    }
+
+    detailMember?.let { member ->
+        val personAssignments = assignments.filter { it.memberId == member.id && it.status == "已安排" }.sortedByDescending { it.date }
+        val personRests = rests.filter { it.memberId == member.id }.sortedByDescending { it.date }
+        val personLeaves = leaves.filter { it.memberId == member.id }.sortedByDescending { it.startDate }
+        AlertDialog(onDismissRequest = { detailMember = null }, title = { Text("${member.name} · 个人档案") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("每周目标 ${member.weeklyTarget} 次 · 当前连续工作 ${member.consecutiveWorkDays} 天")
+                Text("累计查寝 ${personAssignments.size} 次 · 累计轮休 ${personRests.size} 次", color = AppleSecondary)
+                HorizontalDivider()
+                Text("最近查寝记录", fontWeight = FontWeight.SemiBold)
+                if (personAssignments.isEmpty()) Text("暂无查寝记录", color = AppleSecondary) else personAssignments.take(5).forEach { Text("${it.date}  ${it.buildingName} · ${it.floor}层") }
+                HorizontalDivider()
+                Text("最近轮休", fontWeight = FontWeight.SemiBold)
+                if (personRests.isEmpty()) Text("暂无轮休记录", color = AppleSecondary) else personRests.take(3).forEach { Text("${it.date} · ${it.sourceGroup}") }
+                HorizontalDivider()
+                Text("请假记录 · ${personLeaves.size} 条", fontWeight = FontWeight.SemiBold)
+                if (personLeaves.isEmpty()) Text("暂无请假记录", color = AppleSecondary) else personLeaves.take(3).forEach { Text("${it.startDate} 至 ${it.endDate}") }
+            } }, confirmButton = { TextButton(onClick = { detailMember = null }) { Text("关闭") } })
+    }
+    confirmingMember?.let { member ->
+        AlertDialog(onDismissRequest = { confirmingMember = null }, title = { Text("确认停用成员？") },
+            text = { Text("停用 ${member.name} 后，该成员将不再参与后续排班。已有查寝、轮休和请假历史都会保留，不会被删除；之后仍可重新启用。") },
+            confirmButton = { TextButton(onClick = { confirmingMember = null; onDelete(member) }) { Text("确认停用") } },
+            dismissButton = { TextButton(onClick = { confirmingMember = null }) { Text("取消") } })
+    }
+    editingMember?.let { member ->
+        AlertDialog(onDismissRequest = { editingMember = null }, title = { Text("编辑成员") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(value = editingName, onValueChange = { editingName = it }, label = { Text("成员姓名") }, singleLine = true)
+                OutlinedTextField(value = editingTarget, onValueChange = { editingTarget = it.filter(Char::isDigit) }, label = { Text("每周查寝次数") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            } },
+            confirmButton = { TextButton(onClick = { val value = editingTarget.toIntOrNull(); if (editingName.isNotBlank() && value != null) { onUpdateMember(member, editingName.trim(), value); editingMember = null } }) { Text("保存") } },
+            dismissButton = { TextButton(onClick = { editingMember = null }) { Text("取消") } })
+    }
+}
