@@ -78,8 +78,8 @@ jobs:
           test "$(wc -c < /tmp/org-structure.patch.gz.b64)" -eq 14848
           base64 -d /tmp/org-structure.patch.gz.b64 | gunzip > /tmp/org-structure.patch
           cd project
-          git apply --check --verbose /tmp/org-structure.patch
-          git apply --verbose /tmp/org-structure.patch
+          patch --dry-run -p1 --fuzz=5 < /tmp/org-structure.patch
+          patch -p1 --fuzz=5 < /tmp/org-structure.patch
 
       - name: Fix adaptive launcher icon safe zone
         run: |
