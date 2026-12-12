@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.sp
 
 
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun RecordsScreen(
     modifier: Modifier,
@@ -181,6 +182,7 @@ internal fun RecordsScreen(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AssignmentEditDialog(
     assignment: Assignment,
