@@ -106,7 +106,7 @@ internal fun PageHeading(title: String, subtitle: String) {
     val shrink = (ScrollStateHolder.value / 240f).coerceIn(0f, 1f)
     val scale by animateFloatAsState(1f - shrink * 0.22f, spring(), label = "titleScale")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.scale(scale)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+        Text(title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = AppleSecondary)
     }
 }
