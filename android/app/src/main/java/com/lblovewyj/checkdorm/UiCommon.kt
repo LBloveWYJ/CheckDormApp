@@ -217,7 +217,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
     val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")
     val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.Groups, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
     var dragIndex by remember { mutableFloatStateOf(-1f) }
-    val target = if (dragIndex >= 0f) dragIndex else tab.toFloat()
+    val target = (if (dragIndex >= 0f) dragIndex.toInt() else tab).toFloat()
     val animated by animateFloatAsState(target, spring(dampingRatio = 0.72f, stiffness = 420f), label = "tabIndicator")
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(68.dp)
