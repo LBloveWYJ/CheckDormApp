@@ -8,7 +8,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -42,6 +46,7 @@ import com.example.checkdorm.scheduling.Scheduler
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.DayOfWeek
+import java.time.ZoneOffset
 
 private val AppleBlue = Color(0xFF007AFF)
 private val AppleBackground = Color(0xFFF2F2F7)
@@ -83,21 +88,22 @@ private fun CheckDormApp(dao: AppDao) {
     val scheduleDays by dao.scheduleDays().collectAsStateWithLifecycle(emptyList())
     val operationLogs by dao.operationLogs().collectAsStateWithLifecycle(emptyList())
     val memberChangeLogs by dao.memberChangeLogs().collectAsStateWithLifecycle(emptyList())
-    var tab by remember { mutableIntStateOf(0) }
-    var memberName by remember { mutableStateOf("") }
-    var weeklyTarget by remember { mutableStateOf("3") }
-    var buildingName by remember { mutableStateOf("") }
-    var floors by remember { mutableStateOf("6") }
-    var firstFloor by remember { mutableStateOf("2") }
-    var lastFloor by remember { mutableStateOf("6") }
-    var perFloor by remember { mutableStateOf("2") }
-    var leaveMemberId by remember { mutableStateOf("") }
-    var leaveStart by remember { mutableStateOf(LocalDate.now().toString()) }
-    var leaveEnd by remember { mutableStateOf(LocalDate.now().toString()) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var memberName by rememberSaveable { mutableStateOf("") }
+    var weeklyTarget by rememberSaveable { mutableStateOf("3") }
+    var buildingName by rememberSaveable { mutableStateOf("") }
+    var floors by rememberSaveable { mutableStateOf("6") }
+    var firstFloor by rememberSaveable { mutableStateOf("2") }
+    var lastFloor by rememberSaveable { mutableStateOf("6") }
+    var perFloor by rememberSaveable { mutableStateOf("2") }
+    var leaveMemberId by rememberSaveable { mutableStateOf("") }
+    var leaveStart by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+    var leaveEnd by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var message by remember { mutableStateOf("") }
     var confirmRestore by remember { mutableStateOf(false) }
-    var selectedBuildingIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
-    var inspectionMode by remember { mutableStateOf(false) }
+    var selectedBuildingIds by rememberSaveable(stateSaver = listSaver<Set<Long>, Long>(save = { it.toList() }, restore = { it.toSet() })) { mutableStateOf<Set<Long>>(emptySet()) }
+    var inspectionMode by rememberSaveable { mutableStateOf(false) }
+    var buildingsInitialized by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -121,14 +127,17 @@ private fun CheckDormApp(dao: AppDao) {
     val weekEnd = today.with(DayOfWeek.SUNDAY)
 
     LaunchedEffect(buildings) {
-        if (selectedBuildingIds.isEmpty() && buildings.isNotEmpty()) {
+        if (!buildingsInitialized && buildings.isNotEmpty()) {
             selectedBuildingIds = buildings.map { it.id }.toSet()
+            buildingsInitialized = true
         } else {
             selectedBuildingIds = selectedBuildingIds.intersect(buildings.map { it.id }.toSet())
         }
     }
 
     val tabStateHolder = rememberSaveableStateHolder()
+
+    BackHandler(enabled = tab != 0) { tab = 0 }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -355,6 +364,7 @@ private fun CheckDormApp(dao: AppDao) {
 private fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = modifier.fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -966,8 +976,8 @@ private fun LeaveScreen(modifier: Modifier, members: List<Member>, leaves: List<
                     members.filter { it.active }.forEach { m -> DropdownMenuItem(text = { Text(m.name) }, onClick = { onMember(m.id.toString()); expanded = false }) }
                 }
             }
-            OutlinedTextField(start, onStart, modifier = Modifier.fillMaxWidth(), label = { Text("开始日期 YYYY-MM-DD") }, singleLine = true, shape = RoundedCornerShape(14.dp))
-            OutlinedTextField(end, onEnd, modifier = Modifier.fillMaxWidth(), label = { Text("结束日期 YYYY-MM-DD") }, singleLine = true, shape = RoundedCornerShape(14.dp))
+            DatePickerField(label = "开始日期", value = start, onValueChange = onStart)
+            DatePickerField(label = "结束日期", value = end, onValueChange = onEnd)
             PrimaryButton("保存请假记录", onSave)
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
         }
@@ -1215,4 +1225,42 @@ private fun AssignmentEditDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DatePickerField(label: String, value: String, onValueChange: (String) -> Unit) {
+    var showPicker by remember { mutableStateOf(false) }
+    val initialMillis = remember(value) {
+        runCatching { LocalDate.parse(value).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() }.getOrNull()
+    }
+    val pickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            trailingIcon = { Icon(Icons.Default.CalendarMonth, contentDescription = "选择日期") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        // Transparent overlay so tapping anywhere on the field opens the picker.
+        Box(modifier = Modifier.matchParentSize().clickable { showPicker = true })
+    }
+    if (showPicker) {
+        DatePickerDialog(
+            onDismissRequest = { showPicker = false },
+            confirmButton = {
+                TextButton(onClick = {
+                    pickerState.selectedDateMillis?.let { millis ->
+                        onValueChange(java.time.Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString())
+                    }
+                    showPicker = false
+                }) { Text("确定") }
+            },
+            dismissButton = { TextButton(onClick = { showPicker = false }) { Text("取消") } }
+        ) { DatePicker(state = pickerState) }
+    }
 }
