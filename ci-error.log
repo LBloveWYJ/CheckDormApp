@@ -1,5 +1,3 @@
-Downloading https://services.gradle.org/distributions/gradle-8.9-bin.zip
-............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%.............100%
 
 Welcome to Gradle 8.9!
 
@@ -12,22 +10,40 @@ For more details see https://docs.gradle.org/8.9/release-notes.html
 
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.9/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:generateDebugResValues
+> Task :app:checkDebugAarMetadata
+> Task :app:mapDebugSourceSetPaths
+> Task :app:generateDebugResources
+> Task :app:packageDebugResources
+> Task :app:mergeDebugResources
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug
+> Task :app:parseDebugLocalResources
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
+> Task :app:javaPreCompileDebugUnitTest
+> Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:processDebugResources
+> Task :app:kspDebugKotlin
+
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt:179:32 Unresolved reference 'dev'.
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:87:1 This annotation is not applicable to target 'standalone object'.
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:234:51 Unresolved reference 'dev'.
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:234:103 Unresolved reference 'blurRadius'.
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:234:123 Unresolved reference 'backgroundColor'.
 
 FAILURE: Build failed with an exception.
 
-* Where:
-Build file '/home/runner/work/CheckDormApp/CheckDormApp/android/build.gradle.kts' line: 1
-
 * What went wrong:
-Plugin [id: 'com.google.devtools.ksp', version: '2.0.21-1.0.28', apply: false] was not found in any of the following sources:
-
-- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
-- Included Builds (No included builds contain this plugin)
-- Plugin Repositories (could not resolve plugin artifact 'com.google.devtools.ksp:com.google.devtools.ksp.gradle.plugin:2.0.21-1.0.28')
-  Searched in the following repositories:
-    Google
-    MavenRepo
-    Gradle Central Plugin Repository
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
 
 * Try:
 > Run with --stacktrace option to get the stack trace.
@@ -35,4 +51,5 @@ Plugin [id: 'com.google.devtools.ksp', version: '2.0.21-1.0.28', apply: false] w
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 30s
+BUILD FAILED in 46s
+17 actionable tasks: 17 executed
