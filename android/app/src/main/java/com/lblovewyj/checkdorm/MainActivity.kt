@@ -181,20 +181,11 @@ private fun CheckDormApp(dao: AppDao) {
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                        Text("查寝排班助手", fontWeight = FontWeight.SemiBold)
-                        Text("本地排班 · 无需联网", style = MaterialTheme.typography.labelSmall, color = AppleSecondary)
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White.copy(alpha = 0.55f)),
-                actions = {
-                    Surface(color = Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f))) {
-                        TextButton(onClick = { tab = 7 }) { Text("批量管理") }
-                    }
+            Box(Modifier.fillMaxWidth().statusBarsPadding().padding(end = 16.dp, top = 8.dp), contentAlignment = Alignment.TopEnd) {
+                Surface(color = Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f))) {
+                    TextButton(onClick = { tab = 7 }) { Text("批量管理") }
                 }
-            )
+            }
         },
         bottomBar = {
             Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)) {

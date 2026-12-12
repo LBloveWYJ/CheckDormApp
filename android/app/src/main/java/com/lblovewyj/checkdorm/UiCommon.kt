@@ -90,7 +90,7 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
         modifier = modifier.fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, top = 118.dp, end = 20.dp, bottom = 96.dp),
+            .padding(start = 20.dp, top = 64.dp, end = 20.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
