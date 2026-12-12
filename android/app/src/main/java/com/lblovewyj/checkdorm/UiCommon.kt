@@ -95,8 +95,8 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
         modifier = modifier.fillMaxSize()
             .imePadding()
             .verticalScroll(scrollState)
-            .padding(start = 20.dp, top = 64.dp, end = 20.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .padding(start = 18.dp, top = 64.dp, end = 18.dp, bottom = 96.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
         content = content
     )
 }
@@ -144,7 +144,7 @@ internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
         border = BorderStroke(1.dp, Color(0xFFECEEF2)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
     }
 }
 
