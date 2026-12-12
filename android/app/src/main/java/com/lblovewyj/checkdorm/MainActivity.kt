@@ -199,9 +199,7 @@ private fun CheckDormApp(dao: AppDao) {
     ) { padding ->
         AnimatedContent(
             targetState = tab,
-            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }) togetherWith
-                    (fadeOut(spring()) + slideOutHorizontally(spring()) { -it / 14 })
-            },
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) },
             label = "tabTransition"
         ) { currentTab ->
         tabStateHolder.SaveableStateProvider(key = currentTab) {
