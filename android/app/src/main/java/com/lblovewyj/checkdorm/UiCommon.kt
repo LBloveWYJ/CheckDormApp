@@ -90,7 +90,7 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
         modifier = modifier.fillMaxSize()
             .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 32.dp),
+            .padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 110.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
     )
@@ -227,7 +227,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset -> dragIndex = (offset.x / size.width * 7f).coerceIn(0f, 6.99f) },
-                    onHorizontalDrag = { change, _ -> dragIndex = (change.position.x / size.width * 7f).coerceIn(0f, 6.99f) },
+                    onHorizontalDrag = { change, _ -> dragIndex = (change.position.x / size.width * 7f).coerceIn(0f, 6.99f); onTab(dragIndex.toInt().coerceIn(0, 6)) },
                     onDragEnd = { onTab(dragIndex.toInt().coerceIn(0, 6)); dragIndex = -1f },
                     onDragCancel = { dragIndex = -1f }
                 )
