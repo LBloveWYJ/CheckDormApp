@@ -12,6 +12,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -206,5 +209,50 @@ internal fun DatePickerField(label: String, value: String, onValueChange: (Strin
             },
             dismissButton = { TextButton(onClick = { showPicker = false }) { Text("取消") } }
         ) { DatePicker(state = pickerState) }
+    }
+}
+
+@Composable
+internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
+    val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")
+    val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.Groups, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
+    var dragIndex by remember { mutableFloatStateOf(-1f) }
+    val target = if (dragIndex >= 0f) dragIndex else tab.toFloat()
+    val animated by animateFloatAsState(target, spring(dampingRatio = 0.72f, stiffness = 420f), label = "tabIndicator")
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().height(68.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(28.dp))
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset -> dragIndex = (offset.x / size.width * 7f).coerceIn(0f, 6.99f) },
+                    onHorizontalDrag = { change, _ -> dragIndex = (change.position.x / size.width * 7f).coerceIn(0f, 6.99f) },
+                    onDragEnd = { onTab(dragIndex.toInt().coerceIn(0, 6)); dragIndex = -1f },
+                    onDragCancel = { dragIndex = -1f }
+                )
+            }
+    ) {
+        val itemWidth = maxWidth / 7
+        Box(
+            Modifier.offset(x = itemWidth * animated + 4.dp, y = 6.dp)
+                .width(itemWidth - 8.dp).height(56.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(Color(0x1A007AFF))
+        )
+        Row(Modifier.fillMaxSize()) {
+            labels.forEachIndexed { i, label ->
+                val selected = (if (dragIndex >= 0f) dragIndex.toInt() else tab) == i
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable { onTab(i) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(icons[i], contentDescription = label, tint = if (selected) AppleBlue else AppleSecondary, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.height(3.dp))
+                    Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = if (selected) AppleBlue else AppleSecondary)
+                }
+            }
+        }
     }
 }

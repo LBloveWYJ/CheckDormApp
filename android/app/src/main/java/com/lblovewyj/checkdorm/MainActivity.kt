@@ -191,34 +191,8 @@ private fun CheckDormApp(dao: AppDao) {
             )
         },
         bottomBar = {
-            Box(Modifier.fillMaxWidth().pointerInput(tab) {
-                var total = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { total = 0f },
-                    onHorizontalDrag = { _, dragAmount -> total += dragAmount },
-                    onDragEnd = {
-                        if (total < -60f && tab < 6) tab += 1
-                        else if (total > 60f && tab > 0) tab -= 1
-                    }
-                )
-            }.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)) {
-            NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface,
-                tonalElevation = 0.dp,
-                modifier = Modifier.clip(RoundedCornerShape(28.dp)).height(68.dp)
-            ) {
-                val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")
-                val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.PeopleAlt, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
-                labels.forEachIndexed { i, label ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(icons[i], contentDescription = label, modifier = Modifier.size(22.dp)) },
-                        label = { Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = AppleBlue, selectedTextColor = AppleBlue, indicatorColor = Color(0x1A007AFF))
-                    )
-                }
-            }
+            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)) {
+                GlassTabBar(tab = if (tab in 0..6) tab else 0, onTab = { tab = it })
             }
         }
     ) { padding ->
