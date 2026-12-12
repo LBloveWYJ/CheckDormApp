@@ -119,4 +119,3 @@ internal fun LeaveScreen(modifier: Modifier, members: List<Member>, leaves: List
         )
     }
 }
-

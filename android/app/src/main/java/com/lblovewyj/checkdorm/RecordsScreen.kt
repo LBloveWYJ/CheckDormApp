@@ -240,5 +240,3 @@ internal fun AssignmentEditDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-

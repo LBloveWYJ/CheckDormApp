@@ -170,5 +170,3 @@ internal fun StatisticsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-

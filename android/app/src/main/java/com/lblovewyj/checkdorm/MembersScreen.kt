@@ -229,4 +229,3 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
             dismissButton = { TextButton(onClick = { editingMember = null }) { Text("取消") } })
     }
 }
-

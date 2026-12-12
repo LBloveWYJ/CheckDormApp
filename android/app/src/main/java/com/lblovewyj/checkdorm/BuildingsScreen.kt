@@ -164,4 +164,3 @@ internal fun BuildingEditDialog(building: Building, onDismiss: () -> Unit, onSav
         dismissButton = { TextButton(onClick = onDismiss) { Text("取消") } }
     )
 }
-

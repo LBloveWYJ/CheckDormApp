@@ -208,4 +208,3 @@ internal fun DatePickerField(label: String, value: String, onValueChange: (Strin
         ) { DatePicker(state = pickerState) }
     }
 }
-

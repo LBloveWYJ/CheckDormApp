@@ -417,4 +417,3 @@ private fun CheckDormApp(dao: AppDao) {
         )
     }
 }
-
