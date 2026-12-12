@@ -15,32 +15,6 @@ android {
         versionCode = 14
         versionName = "1.9.2"
     }
-    // Fixed signing when CI provides the keystore via environment (GitHub Secrets).
-    // Without it, builds fall back to the default debug signature.
-    signingConfigs {
-        create("fixed") {
-            val ksPath = System.getenv("KEYSTORE_PATH")
-            if (ksPath != null) {
-                storeFile = file(ksPath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS") ?: "checkdorm"
-                keyPassword = System.getenv("KEYSTORE_PASSWORD")
-                storeType = "PKCS12"
-            }
-        }
-    }
-    buildTypes {
-        debug {
-            if (System.getenv("KEYSTORE_PATH") != null) {
-                signingConfig = signingConfigs.getByName("fixed")
-            }
-        }
-        release {
-            if (System.getenv("KEYSTORE_PATH") != null) {
-                signingConfig = signingConfigs.getByName("fixed")
-            }
-        }
-    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
