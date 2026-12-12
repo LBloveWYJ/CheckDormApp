@@ -12,6 +12,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.background
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
@@ -175,8 +177,8 @@ private fun CheckDormApp(dao: AppDao) {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
-    val hazeState = remember { dev.chrisbanes.haze.HazeState() }
-    Box(Modifier.fillMaxSize().dev.chrisbanes.haze.hazeSource(state = hazeState).background(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF5F6F8), Color(0xFFF7EEFF))))) {
+    val hazeState = remember { HazeState() }
+    Box(Modifier.fillMaxSize().hazeSource(state = hazeState).background(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF5F6F8), Color(0xFFF7EEFF))))) {
         // Soft colour glows behind the glass cards (ColorOS-style ambience).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,

@@ -12,6 +12,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.background
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 import androidx.compose.foundation.border
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -84,9 +86,9 @@ internal val AppleBackground = Color(0xFFF5F6F8)
 internal val AppleSecondary = Color(0xFF8A919E)
 
 
-@Composable
 internal object ScrollStateHolder { var value by mutableIntStateOf(0) }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
@@ -224,7 +226,7 @@ internal fun DatePickerField(label: String, value: String, onValueChange: (Strin
 }
 
 @Composable
-internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: dev.chrisbanes.haze.HazeState? = null) {
+internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? = null) {
     val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")
     val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.Groups, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
     var dragIndex by remember { mutableFloatStateOf(-1f) }
@@ -233,7 +235,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: dev.chrisban
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(68.dp)
             .clip(RoundedCornerShape(28.dp))
-            .then(if (hazeState != null) Modifier.dev.chrisbanes.haze.hazeEffect(state = hazeState) { blurRadius = 24.dp; backgroundColor = Color.White.copy(alpha = 0.55f) } else Modifier)
+            .then(if (hazeState != null) Modifier.hazeEffect(state = hazeState) { blurRadius = 24.dp; backgroundColor = Color.White.copy(alpha = 0.55f) } else Modifier)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             .border(1.dp, Color(0xFFECEEF2), RoundedCornerShape(28.dp))
             .pointerInput(Unit) {
