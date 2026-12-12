@@ -244,7 +244,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
             labels.forEachIndexed { i, label ->
                 val selected = (if (dragIndex >= 0f) dragIndex.toInt() else tab) == i
                 Column(
-                    Modifier.weight(1f).fillMaxHeight().clickable { onTab(i) },
+                    Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTab(i) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {

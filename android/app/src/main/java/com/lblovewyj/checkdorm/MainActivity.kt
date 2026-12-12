@@ -57,6 +57,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -198,8 +199,7 @@ private fun CheckDormApp(dao: AppDao) {
     ) { padding ->
         AnimatedContent(
             targetState = tab,
-            transitionSpec = {
-                (fadeIn(spring()) + slideInHorizontally(spring()) { it / 14 }) togetherWith
+            transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(90)) }) togetherWith
                     (fadeOut(spring()) + slideOutHorizontally(spring()) { -it / 14 })
             },
             label = "tabTransition"
