@@ -4,460 +4,28 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'CheckDormApp-source-v16*.zip'
-      - 'patches/**'
+      - 'android/**'
       - '.github/workflows/android.yml'
 
 permissions:
   contents: write
 
 concurrency:
-  group: android-build-${{ github.ref }}-v2
+  group: android-build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-debug-apk:
+  build-release-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate source archive
-        id: source
-        shell: bash
+      - name: Decode fixed signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
-          archive="$(find . -maxdepth 1 -type f -name 'CheckDormApp-source-v16*.zip' | head -n 1)"
-          if [ -z "$archive" ]; then
-            echo "::error::No V1.9.2 source ZIP found in repository root."
-            exit 1
-          fi
-          echo "archive=$archive" >> "$GITHUB_OUTPUT"
-
-      - name: Extract Android source
-        run: |
-          mkdir project
-          unzip -q "${{ steps.source.outputs.archive }}" -d project
-          test -f project/settings.gradle.kts
-          test -f project/app/build.gradle.kts
-
-      - name: Apply UI improvements
-        run: |
-          base64 -d patches/ui-v2.patch.gz.b64 | gunzip > /tmp/ui-v2.patch
-          cd project
-          git apply --check /tmp/ui-v2.patch
-          git apply /tmp/ui-v2.patch
-          git apply --check ../patches/nav-icons.patch
-          git apply ../patches/nav-icons.patch
-          base64 -d ../patches/daily-roster.patch.gz.b64 | gunzip > /tmp/daily-roster.patch
-          git apply --check /tmp/daily-roster.patch
-          git apply /tmp/daily-roster.patch
-      - name: Keep staffing targets configuration-driven
-        run: |
-          echo "Daily assignment slots are derived from configured buildings and floors; staffing is not globally capped at ten."
-
-      - name: Replace members screen with unified scrolling layout
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          source = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
-          replacement = Path("patches/MembersScreen.kt.txt").read_text()
-          text = source.read_text()
-          member_pos = text.index("private fun MembersScreen(")
-          start = text.rfind("@Composable", 0, member_pos)
-          building_pos = text.index("private fun BuildingsScreen(", member_pos)
-          end = text.rfind("@Composable", 0, building_pos)
-          text = text[:start] + replacement + "\n\n" + text[end:]
-          source.write_text(text)
-          assert "LazyColumn(" in replacement and "ScreenColumn(modifier)" not in replacement
-          PY
-
-      - name: Apply scalable organization and scheduling architecture
-        run: |
-          cat patches/org-structure-v2.part1 patches/org-structure-v2.part2 patches/org-structure-v2.part3 patches/org-structure-v2.part4 > /tmp/org-structure.patch.gz.b64
-          test "$(wc -c < /tmp/org-structure.patch.gz.b64)" -eq 14848
-          base64 -d /tmp/org-structure.patch.gz.b64 | gunzip > /tmp/org-structure.patch
-          cd project
-          git apply --reject --exclude='*Scheduler.kt' /tmp/org-structure.patch || true
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          import textwrap
-
-          main = Path("app/src/main/java/com/example/checkdorm/MainActivity.kt")
-          m = main.read_text()
-          old_sig = "message: String, selectedBuildingIds: Set<Long>, onToggleBuilding: (Long) -> Unit, onGenerate: () -> Unit"
-          new_sig = "message: String, selectedBuildingIds: Set<Long>, onToggleBuilding: (Long) -> Unit, inspectionMode: Boolean, onInspectionMode: (Boolean) -> Unit, onGenerate: () -> Unit"
-          if old_sig in m:
-              m = m.replace(old_sig, new_sig, 1)
-
-          home_start = m.index("private fun HomeScreen(")
-          home_end = m.index("@Composable", home_start + 20)
-          home = m[home_start:home_end]
-          if "排班模式" not in home:
-              token = "        SoftCard {\n"
-              pos = m.index(token, home_start)
-              mode = """        SoftCard {
-                      Text("排班模式", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                      SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                          SegmentedButton(selected = !inspectionMode, onClick = { onInspectionMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("日常查寝") }
-                          SegmentedButton(selected = inspectionMode, onClick = { onInspectionMode(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("大检查") }
-                      }
-                      Text(if (inspectionMode) "大检查：允许跨楼栋、跨楼层调配人员。" else "日常：人员只能检查自己所属的楼栋，且人员组必须与楼栋匹配。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
-          """
-              m = m[:pos] + mode + m[pos + len(token):]
-          m = re.sub(r'PrimaryButton\("[^"]*排班", onGenerate, modifier = Modifier\)',
-                     'PrimaryButton(if (inspectionMode) "生成 / 重新抽选大检查排班" else "生成 / 重新抽选日常排班", onGenerate, modifier = Modifier)',
-                     m, count=1)
-
-          org_screen = """
-          @Composable
-          private fun OrganizationScreen(
-              modifier: Modifier, members: List<Member>, buildings: List<Building>, logs: List<MemberChangeLog>,
-              onMemberUpdate: (Member, String, Long?) -> Unit, onBuildingGroup: (Building, String) -> Unit
-          ) {
-              var expandedMember by remember { mutableStateOf<Long?>(null) }
-              var expandedBuilding by remember { mutableStateOf<Long?>(null) }
-              val groups = listOf("男生组", "女生组")
-              ScreenColumn(modifier) {
-                  PageHeading("组织架构", "人员组、楼栋归属与变更历史")
-                  SoftCard {
-                      Text("组织概览", fontWeight = FontWeight.SemiBold)
-                      Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                          StatCard(members.count { it.active && it.groupName == "男生组" }.toString(), "男生在用", Modifier.weight(1f))
-                          StatCard(members.count { it.active && it.groupName == "女生组" }.toString(), "女生在用", Modifier.weight(1f))
-                          StatCard(members.count { it.active && it.buildingId == null }.toString(), "未分配楼栋", Modifier.weight(1f))
-                      }
-                      Text("新成员先在人员页添加，再在这里指定人员组和所属楼栋。未分配楼栋的成员不会进入日常排班。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
-                  }
-                  Text("楼栋归属", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                  buildings.forEach { building ->
-                      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                          Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                              Column(Modifier.weight(1f)) {
-                                  Text(building.name, fontWeight = FontWeight.Medium)
-                                  Text(building.groupName + " · " + building.firstCheckFloor + "-" + building.lastCheckFloor + "层", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
-                              }
-                              Box {
-                                  TextButton(onClick = { expandedBuilding = if (expandedBuilding == building.id) null else building.id }) { Text("调整组别") }
-                                  DropdownMenu(expanded = expandedBuilding == building.id, onDismissRequest = { expandedBuilding = null }) {
-                                      groups.forEach { group -> DropdownMenuItem(text = { Text(group) }, onClick = { expandedBuilding = null; onBuildingGroup(building, group) }) }
-                                  }
-                              }
-                          }
-                      }
-                  }
-                  Text("人员归属", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                  members.forEach { member ->
-                      val buildingName = buildings.firstOrNull { it.id == member.buildingId }?.name ?: "未分配楼栋"
-                      Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                          Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                              Column(Modifier.weight(1f)) {
-                                  Text(member.name, fontWeight = FontWeight.SemiBold)
-                                  Text(member.groupName + " · " + buildingName + " · " + if (member.active) "在用" else "已停用", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
-                              }
-                              Box {
-                                  TextButton(onClick = { expandedMember = if (expandedMember == member.id) null else member.id }) { Text("调整归属") }
-                                  DropdownMenu(expanded = expandedMember == member.id, onDismissRequest = { expandedMember = null }) {
-                                      groups.forEach { group -> DropdownMenuItem(text = { Text("设为" + group) }, onClick = { expandedMember = null; onMemberUpdate(member, group, member.buildingId) }) }
-                                      Divider()
-                                      buildings.filter { it.enabled }.forEach { building ->
-                                          DropdownMenuItem(text = { Text("归属" + building.name + " · " + building.groupName) }, onClick = { expandedMember = null; onMemberUpdate(member, building.groupName, building.id) })
-                                      }
-                                      DropdownMenuItem(text = { Text("清除楼栋归属") }, onClick = { expandedMember = null; onMemberUpdate(member, member.groupName, null) })
-                                  }
-                              }
-                          }
-                      }
-                  }
-                  Text("人员变更历史 · " + logs.size + "条", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                  if (logs.isEmpty()) Text("新版本开始记录人员加入、调组和楼栋调动。", color = AppleSecondary)
-                  logs.take(100).forEach { log ->
-                      Card(shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                          Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                              Text(log.memberName + " · " + log.changeType, fontWeight = FontWeight.Medium)
-                              Text("生效日期：" + log.effectiveDate, color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
-                              if (log.beforeValue.isNotBlank() || log.afterValue.isNotBlank()) Text(log.beforeValue + " → " + log.afterValue, style = MaterialTheme.typography.bodySmall)
-                              if (log.note.isNotBlank()) Text(log.note, color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
-                          }
-                      }
-                  }
-              }
-          }
-
-          """
-          marker = "@Composable\nprivate fun MembersScreen("
-          if "private fun OrganizationScreen(" not in m:
-              if marker not in m:
-                  raise SystemExit("Could not locate MembersScreen insertion point")
-              m = m.replace(marker, org_screen + marker, 1)
-          main.write_text(m)
-
-          p = Path("app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt")
-          s = p.read_text()
-          def once(old, new, label):
-              global s
-              if old not in s:
-                  raise SystemExit("Scheduler patch could not find: " + label)
-              s = s.replace(old, new, 1)
-
-          once("weekEnd: LocalDate\n    ): Result", "weekEnd: LocalDate,\n        inspectionMode: Boolean = false\n    ): Result", "mode parameter")
-          once("        val members = dao.activeMembers()\n        val buildings = dao.activeBuildings().filter { it.id in selectedBuildingIds }",
-               "        val allActiveMembers = dao.activeMembers()\n        val allActiveBuildings = dao.activeBuildings()\n        val buildings = allActiveBuildings.filter { it.id in selectedBuildingIds }", "member/building source")
-          scope = textwrap.dedent("""\
-              val inScopeMembers = if (inspectionMode) allActiveMembers else allActiveMembers.filter { member ->
-                  val building = validBuildings.firstOrNull { it.id == member.buildingId }
-                  building != null && building.groupName == member.groupName
-              }
-              val unassigned = allActiveMembers.count { member ->
-                  val building = allActiveBuildings.firstOrNull { it.id == member.buildingId }
-                  member.buildingId == null || building == null || building.groupName != member.groupName
-              }
-              if (!inspectionMode && unassigned > 0) warnings += unassigned.toString() + " 名成员未分配到有效楼栋，或人员组与楼栋组别不一致，已排除日常排班。请到「组织」页面完成归属。"
-              if (inScopeMembers.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), warnings + "当前模式下没有符合楼栋归属的人员，请先完善组织架构；大检查模式可跨楼栋调度。")
-          """)
-          once("        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.",
-               textwrap.indent(scope, "        ") + "\n        // Re-drawing or inserting a backdated day would invalidate later streak/rest decisions.", "daily scope")
-          once('        if (members.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), listOf("请先添加启用状态的人员。"))',
-               '        if (allActiveMembers.isEmpty()) return@withTransaction Result(emptyList(), emptyList(), listOf("请先添加启用状态的人员。"))', "empty member guard")
-          once("        val onLeave = members.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = members.filter { it.id !in onLeave }",
-               "        val onLeave = inScopeMembers.filter { dao.leaveFor(it.id, dateText).isNotEmpty() }.map { it.id }.toSet()\n        val eligible = inScopeMembers.filter { it.id !in onLeave }", "leave scope")
-          old_slots = """        val slots = validBuildings.flatMap { building ->
-              (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
-                  List(building.peoplePerFloor) { building.name to floor }
-              }
-          }.shuffled()"""
-          new_slots = """        data class CheckSlot(val buildingId: Long, val buildingName: String, val groupName: String, val floor: Int)
-          val slots = validBuildings.flatMap { building ->
-              (building.firstCheckFloor..building.lastCheckFloor).flatMap { floor ->
-                  List(building.peoplePerFloor) { CheckSlot(building.id, building.name, building.groupName, floor) }
-              }
-          }.shuffled()"""
-          slot_start = s.find("        val slots = validBuildings.flatMap")
-          slot_end_marker = "}.shuffled()"
-          slot_end = s.find(slot_end_marker, slot_start)
-          if slot_start < 0 or slot_end < 0: raise SystemExit("Scheduler patch could not locate configured building slots")
-          s = s[:slot_start] + new_slots + s[slot_end + len(slot_end_marker):]
-          old_selection = """        val dailySelection = SchedulingPolicy.chooseDailySelection(eligible.map { it.id }, slots.size)
-          val memberById = eligible.associateBy { it.id }
-          val selectedMembers = dailySelection.working.mapNotNull { memberById[it] }
-          val assignments = selectedMembers.zip(slots).map { (member, slot) ->
-              Assignment(date = dateText, memberId = member.id, memberName = member.name, buildingName = slot.first, floor = slot.second)
-          }
-          if (assignments.isNotEmpty()) dao.addAssignments(assignments)
-
-          val assignedIds = selectedMembers.map { it.id }.toSet()
-          val rested = dailySelection.resting.mapNotNull { memberById[it] }.map { member ->
-              RestRecord(date = dateText, memberId = member.id, memberName = member.name, sourceGroup = "当日未安排查寝")
-          }
-          dao.addRestCycle(RestCycle(dateText))
-          if (rested.isNotEmpty()) dao.addRestRecords(rested)"""
-          new_selection = """        val selectedMembers = mutableListOf<Member>()
-          val restedMembers = mutableListOf<Member>()
-          if (inspectionMode) {
-              val selection = SchedulingPolicy.chooseDailySelection(eligible.map { it.id }, slots.size)
-              val memberById = eligible.associateBy { it.id }
-              selectedMembers += selection.working.mapNotNull { memberById[it] }
-              restedMembers += selection.resting.mapNotNull { memberById[it] }
-          } else {
-              eligible.groupBy { it.groupName }.forEach { (groupName, groupMembers) ->
-                  val groupSlotCount = slots.count { it.groupName == groupName }
-                  if (groupSlotCount > 0) {
-                      val selection = SchedulingPolicy.chooseDailySelection(groupMembers.map { it.id }, groupSlotCount)
-                      val memberById = groupMembers.associateBy { it.id }
-                      selectedMembers += selection.working.mapNotNull { memberById[it] }
-                      restedMembers += selection.resting.mapNotNull { memberById[it] }
-                  }
-              }
-          }
-          val remaining = selectedMembers.toMutableList()
-          val assignments = mutableListOf<Assignment>()
-          if (inspectionMode) {
-              selectedMembers.shuffled().zip(slots).forEach { (member, slot) ->
-                  assignments += Assignment(date = dateText, memberId = member.id, memberName = member.name, buildingName = slot.buildingName, floor = slot.floor)
-              }
-          } else {
-              slots.forEach { slot ->
-                  val index = remaining.indexOfFirst { it.buildingId == slot.buildingId && it.groupName == slot.groupName }
-                  if (index >= 0) {
-                      val member = remaining.removeAt(index)
-                      assignments += Assignment(date = dateText, memberId = member.id, memberName = member.name, buildingName = slot.buildingName, floor = slot.floor)
-                  }
-              }
-          }
-          if (assignments.isNotEmpty()) dao.addAssignments(assignments)
-          val assignedIds = assignments.map { it.memberId }.toSet()
-          val rested = restedMembers.map { member ->
-              RestRecord(date = dateText, memberId = member.id, memberName = member.name, sourceGroup = member.groupName + " · 当日轮休")
-          }
-          val restIds = rested.map { it.memberId }.toSet()
-          dao.addRestCycle(RestCycle(dateText))
-          if (rested.isNotEmpty()) dao.addRestRecords(rested)"""
-          selection_start = s.find("        val dailySelection = SchedulingPolicy.chooseDailySelection")
-          selection_end_marker = "        if (rested.isNotEmpty()) dao.addRestRecords(rested)"
-          selection_end = s.find(selection_end_marker, selection_start)
-          if selection_start < 0 or selection_end < 0: raise SystemExit("Scheduler patch could not locate daily selection block")
-          s = s[:selection_start] + new_selection + s[selection_end + len(selection_end_marker):]
-          counter_start = s.find("members.forEach { member ->")
-          counter_line = s.rfind("\n", 0, counter_start) + 1
-          counter_end = s.find("\n        }", counter_start) + len("\n        }")
-          if counter_start < 0 or counter_end < 0: raise SystemExit("Scheduler patch could not locate work/rest counters")
-          counter_block = """        inScopeMembers.forEach { member ->
-              if (member.id in assignedIds) dao.setWorkDaysFor(member.id, 1)
-              else if (member.id in restIds) dao.resetWorkDaysFor(member.id)
-          }"""
-          s = s[:counter_line] + counter_block + s[counter_end:]
-          warn_start = s.find("        if (eligible.size < slots.size) {")
-          warn_end = s.find("\n        }", warn_start) + len("\n        }")
-          if warn_start >= 0 and warn_end > 0:
-              warn_block = """        if (assignments.size < slots.size) {
-              warnings += "已按楼栋归属生成 " + assignments.size + "/" + slots.size + " 个任务；不会跨楼栋串派，请检查人员归属和可用人数。"
-          }"""
-              s = s[:warn_start] + warn_block + s[warn_end:]
-          once('detail = "生成 ${assignments.size} 个任务、轮休 ${rested.size} 人；楼栋ID=${selectedBuildingIds.sorted().joinToString(",")}"',
-               'detail = (if (inspectionMode) "大检查" else "日常查寝") + "：生成 " + assignments.size + " 个任务、轮休 " + rested.size + " 人；楼栋ID=" + selectedBuildingIds.sorted().joinToString(",")',
-               "mode audit detail")
-          p.write_text(s)
-          print("Organization, building-bound daily scheduling, cross-building inspection and per-group 5+1 rest rules applied.")
-
-          reject = Path("app/src/main/java/com/example/checkdorm/MainActivity.kt.rej")
-          if reject.exists():
-              reject.unlink()
-          PY
-
-      - name: Fix adaptive launcher icon safe zone
-        run: |
-          python3 -m pip install --quiet pillow
-          python3 - <<'PY'
-          from PIL import Image
-          from collections import deque
-          from pathlib import Path
-          p = Path("project/app/src/main/res/drawable-nodpi/ic_launcher_foreground.png")
-          im = Image.open(p).convert("RGBA")
-          w, h = im.size
-          px = im.load()
-          seen = bytearray(w * h)
-          q = deque()
-          def add(x, y):
-              i = y * w + x
-              if seen[i]: return
-              r, g, b, a = px[x, y]
-              if min(r, g, b) >= 248 and max(r, g, b) - min(r, g, b) <= 8:
-                  seen[i] = 1
-                  q.append((x, y))
-          for x in range(w):
-              add(x, 0); add(x, h - 1)
-          for y in range(h):
-              add(0, y); add(w - 1, y)
-          while q:
-              x, y = q.popleft()
-              r, g, b, a = px[x, y]
-              px[x, y] = (r, g, b, 0)
-              for nx, ny in ((x-1,y),(x+1,y),(x,y-1),(x,y+1)):
-                  if 0 <= nx < w and 0 <= ny < h:
-                      add(nx, ny)
-          art = im.crop(im.getbbox())
-          size = round(min(w, h) * 0.70)
-          art = art.resize((size, size), Image.Resampling.LANCZOS)
-          out = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-          out.alpha_composite(art, ((w-size)//2, (h-size)//2))
-          out.save(p, optimize=True)
-          print(f"Adaptive icon artwork scaled to {size}/{w} with transparent safe margins.")
-          PY
-
-      - name: Wire bulk member import to local database
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
-          s = p.read_text()
-          old = "                }, onDelete = { m -> scope.launch {"
-          new = """                }, onBulkAdd = { people -> scope.launch {
-                      people.forEach { (personName, target) ->
-                          val newId = dao.addMember(Member(name = personName, weeklyTarget = target))
-                          dao.addMemberChangeLog(MemberChangeLog(memberId = newId, memberName = personName, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "新成员加入", afterValue = "男生组 / 未分配楼栋", note = "请到组织架构页面设置人员组和所属楼栋。"))
-                      }
-                      message = "已批量添加 ${people.size} 名成员，请在组织架构中设置人员组和所属楼栋。"
-                  } },
-                  onDelete = { m -> scope.launch {"""
-          if old not in s:
-              raise SystemExit("Could not locate MembersScreen callback insertion point")
-          s = s.replace(old, new, 1)
-          p.write_text(s)
-          PY
-
-      - name: Wire guarded permanent member deletion
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
-          s = p.read_text()
-          marker = "                onReactivate = { m -> scope.launch {"
-          callback = """                onHardDelete = { m -> scope.launch {
-                    if (dao.memberHasHistory(m.id)) {
-                        message = "${m.name} 已有排班、轮休或请假记录，不能直接删除，请使用停用。"
-                    } else {
-                        dao.deleteMember(m)
-                        dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = m.name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "误添加删除", beforeValue = "成员档案", afterValue = "已删除", note = "该成员无查寝、轮休或请假历史，已从成员名单移除。"))
-                        message = "${m.name} 已从成员名单删除。"
-                    }
-                } },
-          """
-          if marker not in s:
-              raise SystemExit("Could not locate member reactivation callback for delete wiring")
-          if "onHardDelete = { m ->" not in s:
-              s = s.replace(marker, callback + marker, 1)
-          p.write_text(s)
-          PY
-
-
-      - name: Add bulk management center
-        run: python3 patches/add-bulk-management.py
-
-      - name: Unify full-page scrolling and preserve tab positions
-        run: python3 patches/unify-page-scrolling.py
-
-      - name: Apply interaction fixes (date picker, back-to-home, state saving, keyboard avoidance)
-        run: |
-          cd project
-          patch -p1 --dry-run < ../patches/interaction-fix.patch
-          patch -p1 < ../patches/interaction-fix.patch
-          grep -q BackHandler app/src/main/java/com/example/checkdorm/MainActivity.kt
-
-      - name: Fix building re-select bug after rotation
-        run: |
-          cd project
-          patch -p1 --dry-run < ../patches/reselect-bug-fix.patch
-          patch -p1 < ../patches/reselect-bug-fix.patch
-
-      - name: Add backup reminder
-        run: |
-          cd project
-          patch -p1 --dry-run < ../patches/backup-reminder.patch
-          patch -p1 < ../patches/backup-reminder.patch
-          grep -q last_backup_millis app/src/main/java/com/example/checkdorm/MainActivity.kt
-
-      - name: Rename package to com.lblovewyj.checkdorm
-        run: |
-          cd project
-          mkdir -p app/src/main/java/com/lblovewyj app/src/test/java/com/lblovewyj
-          mv app/src/main/java/com/example/checkdorm app/src/main/java/com/lblovewyj/checkdorm
-          mv app/src/test/java/com/example/checkdorm app/src/test/java/com/lblovewyj/checkdorm
-          grep -rl 'com.example.checkdorm' app/src app/build.gradle.kts | xargs sed -i 's/com\.example\.checkdorm/com.lblovewyj.checkdorm/g'
-          grep -q 'applicationId = "com.lblovewyj.checkdorm"' app/build.gradle.kts
-          test -f app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt
-
-      - name: Inspect patched UI and scheduler
-        run: |
-          sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt
-          grep -n -E 'daily|slots|rested|assignments|轮休|轮休人数' project/app/src/main/java/com/lblovewyj/checkdorm/scheduling/Scheduler.kt | tail -45
-
-      - name: Apply fixed signing config
-        run: |
-          cd project
-          patch -p1 --dry-run < ../patches/fixed-signing.patch
-          patch -p1 < ../patches/fixed-signing.patch
-          grep -q signingConfigs app/build.gradle.kts
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$GITHUB_WORKSPACE/checkdorm-release.p12"
             echo "KEYSTORE_PATH=$GITHUB_WORKSPACE/checkdorm-release.p12" >> "$GITHUB_ENV"
@@ -465,16 +33,6 @@ jobs:
           else
             echo "KEYSTORE_BASE64 secret not set; falling back to debug signature."
           fi
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-
-      - name: Apply optimizations (version 1.9.3, release minify, shrink resources)
-        run: |
-          cd project
-          patch -p1 --dry-run < ../patches/optimizations.patch
-          patch -p1 < ../patches/optimizations.patch
-          touch app/proguard-rules.pro
-          grep -q 'versionName = "1.9.3"' app/build.gradle.kts
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -484,49 +42,20 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          accept-android-sdk-licenses: true
-          packages: platform-tools
 
       - name: Install Android platform and build tools
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
       - name: Run unit tests
-        working-directory: project
-        run: gradle --no-daemon :app:testDebugUnitTest
+        working-directory: android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
 
       - name: Build release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: checkdorm
-        working-directory: project
-        run: gradle --no-daemon :app:assembleRelease
-
-      - name: Publish complete Android source tree to repository
-        if: success()
-        shell: bash
-        run: |
-          mkdir -p android
-          rsync -a --delete \
-            --exclude='.gradle/' \
-            --exclude='.kotlin/' \
-            --exclude='**/build/' \
-            --exclude='local.properties' \
-            project/ android/
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android/
-          if git diff --cached --quiet; then
-            echo "Android source tree is already up to date."
-          else
-            git commit -m "Publish complete Android source tree"
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-          fi
+        working-directory: android
+        run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Publish APK to GitHub Release
         if: success()
@@ -534,16 +63,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="build-${{ github.run_number }}"
-          cp project/app/build/outputs/apk/release/app-release.apk "CheckDormApp-${TAG}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "CheckDormApp-${TAG}.apk"
           gh release create "$TAG" "CheckDormApp-${TAG}.apk" --title "查寝排班助手 $TAG" --notes "Automated build ${{ github.run_number }} from commit ${{ github.sha }}" || gh release upload "$TAG" "CheckDormApp-${TAG}.apk" --clobber
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: CheckDormApp-release-apk
-          path: project/app/build/outputs/apk/release/app-release.apk
+          path: android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
-
-# Fixed signing secrets added; verification build.
-
-# Re-run after transient step failure.
