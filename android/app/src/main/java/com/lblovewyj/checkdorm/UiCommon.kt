@@ -247,9 +247,11 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
             }
     ) {
         val itemWidth = maxWidth / 7
+        val stretch = if (dragIndex >= 0f) 1f + kotlin.math.abs(dragIndex - dragIndex.toInt() - 0.5f) * 0.35f else 1f
+        val animatedStretch by animateFloatAsState(stretch, spring(dampingRatio = 0.6f, stiffness = 300f), label = "tabStretch")
         Box(
             Modifier.offset(x = itemWidth * animated + 4.dp, y = 6.dp)
-                .width(itemWidth - 8.dp).height(56.dp)
+                .width((itemWidth - 8.dp) * animatedStretch).height(56.dp)
                 .clip(RoundedCornerShape(22.dp))
                 .background(Color(0x1F2F7CF6))
         )
