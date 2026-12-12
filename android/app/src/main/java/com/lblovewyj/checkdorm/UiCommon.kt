@@ -222,15 +222,28 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(68.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
+            .background(MaterialTheme.colorScheme.surface)
             .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(28.dp))
             .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { offset -> dragIndex = (offset.x / size.width * 7f).coerceIn(0f, 6.99f) },
-                    onHorizontalDrag = { change, _ -> dragIndex = (change.position.x / size.width * 7f).coerceIn(0f, 6.99f); onTab(dragIndex.toInt().coerceIn(0, 6)) },
-                    onDragEnd = { onTab(dragIndex.toInt().coerceIn(0, 6)); dragIndex = -1f },
-                    onDragCancel = { dragIndex = -1f }
-                )
+                awaitPointerEventScope {
+                    while (true) {
+                        val down = awaitPointerEvent().changes.firstOrNull { it.pressed } ?: continue
+                        dragIndex = (down.position.x / size.width * 7f).coerceIn(0f, 6.99f)
+                        onTab(dragIndex.toInt().coerceIn(0, 6))
+                        var up = false
+                        while (!up) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull()
+                            if (change == null || !change.pressed) { up = true }
+                            else {
+                                dragIndex = (change.position.x / size.width * 7f).coerceIn(0f, 6.99f)
+                                onTab(dragIndex.toInt().coerceIn(0, 6))
+                                change.consume()
+                            }
+                        }
+                        dragIndex = -1f
+                    }
+                }
             }
     ) {
         val itemWidth = maxWidth / 7
