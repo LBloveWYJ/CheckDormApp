@@ -85,11 +85,16 @@ internal val AppleSecondary = Color(0xFF8A919E)
 
 
 @Composable
+internal object ScrollStateHolder { var value by mutableIntStateOf(0) }
+
+@Composable
 internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(scrollState.value) { ScrollStateHolder.value = scrollState.value }
     Column(
         modifier = modifier.fillMaxSize()
             .imePadding()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(start = 20.dp, top = 64.dp, end = 20.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content
@@ -98,7 +103,9 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
 
 @Composable
 internal fun PageHeading(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val shrink = (ScrollStateHolder.value / 240f).coerceIn(0f, 1f)
+    val scale by animateFloatAsState(1f - shrink * 0.22f, spring(), label = "titleScale")
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.scale(scale)) {
         Text(title, style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = AppleSecondary)
     }
