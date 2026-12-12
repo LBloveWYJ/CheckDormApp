@@ -209,7 +209,7 @@ private fun CheckDormApp(dao: AppDao) {
         tabStateHolder.SaveableStateProvider(key = currentTab) {
         when (currentTab) {
             0 -> HomeScreen(
-                modifier = Modifier.padding(padding), members = members, buildings = buildings,
+                modifier = Modifier.padding(top = padding.calculateTopPadding()), members = members, buildings = buildings,
                 todayAssignments = todayAssignments, todayRests = todayRests, message = message,
                 selectedBuildingIds = selectedBuildingIds,
                 onToggleBuilding = { id -> selectedBuildingIds = if (id in selectedBuildingIds) selectedBuildingIds - id else selectedBuildingIds + id },
@@ -226,7 +226,7 @@ private fun CheckDormApp(dao: AppDao) {
                 }
             )
             1 -> MembersScreen(
-                modifier = Modifier.padding(padding), members = members, assignments = assignments, rests = rests, leaves = leaves,
+                modifier = Modifier.padding(top = padding.calculateTopPadding()), members = members, assignments = assignments, rests = rests, leaves = leaves,
                 name = memberName, onName = { memberName = it },
                 target = weeklyTarget, onTarget = { weeklyTarget = it.filter(Char::isDigit) },
                 onAdd = {
@@ -263,7 +263,7 @@ private fun CheckDormApp(dao: AppDao) {
                 onUpdateMember = { m, name, target -> scope.launch { dao.updateMember(m.copy(name = name, weeklyTarget = target)); if (m.name != name || m.weeklyTarget != target) dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "人员资料调整", beforeValue = "${m.name} / 周目标${m.weeklyTarget}", afterValue = "$name / 周目标$target", note = "不修改历史排班中的姓名快照。")) } }
             )
             2 -> BuildingsScreen(
-                modifier = Modifier.padding(padding), buildings = buildings, name = buildingName, onName = { buildingName = it },
+                modifier = Modifier.padding(top = padding.calculateTopPadding()), buildings = buildings, name = buildingName, onName = { buildingName = it },
                 floors = floors, onFloors = { floors = it.filter(Char::isDigit) },
                 first = firstFloor, onFirst = { firstFloor = it.filter(Char::isDigit) },
                 last = lastFloor, onLast = { lastFloor = it.filter(Char::isDigit) },
@@ -287,7 +287,7 @@ private fun CheckDormApp(dao: AppDao) {
                 onUpdate = { updated -> scope.launch { dao.updateBuilding(updated); message = "楼栋设置已更新。" } }
             )
             3 -> OrganizationScreen(
-                modifier = Modifier.padding(padding), members = members, buildings = buildings, logs = memberChangeLogs,
+                modifier = Modifier.padding(top = padding.calculateTopPadding()), members = members, buildings = buildings, logs = memberChangeLogs,
                 onMemberUpdate = { member, group, buildingId -> scope.launch {
                     val before = "${member.groupName} / ${buildings.firstOrNull { it.id == member.buildingId }?.name ?: "未分配楼栋"}"
                     val after = "$group / ${buildings.firstOrNull { it.id == buildingId }?.name ?: "未分配楼栋"}"
@@ -301,7 +301,7 @@ private fun CheckDormApp(dao: AppDao) {
                 } }
             )
             4 -> LeaveScreen(
-                modifier = Modifier.padding(padding), members = members, leaves = leaves,
+                modifier = Modifier.padding(top = padding.calculateTopPadding()), members = members, leaves = leaves,
                 memberId = leaveMemberId, onMember = { leaveMemberId = it },
                 start = leaveStart, onStart = { leaveStart = it }, end = leaveEnd, onEnd = { leaveEnd = it },
                 message = message,
@@ -321,7 +321,7 @@ private fun CheckDormApp(dao: AppDao) {
                 onDelete = { item -> scope.launch { runCatching { dao.revokeLeaveAndAudit(item) }.onSuccess { message = "请假记录已撤销。此前取消的任务不会自动恢复，请检查受影响日期；操作已记入历史。" }.onFailure { message = "撤销请假失败：${it.message}" } } }
             )
             5 -> RecordsScreen(
-                Modifier.padding(padding), assignments, rests, members, buildings, scheduleDays, operationLogs,
+                Modifier.padding(top = padding.calculateTopPadding()), assignments, rests, members, buildings, scheduleDays, operationLogs,
                 onUpdateAssignment = { old, updated ->
                     scope.launch {
                         val duplicate = assignments.any { it.id != old.id && it.status == "已安排" && it.date == updated.date && it.memberId == updated.memberId }
@@ -341,14 +341,14 @@ private fun CheckDormApp(dao: AppDao) {
                 message = message
             )
             6 -> StatisticsScreen(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 members = members,
                 assignments = assignments,
                 rests = rests
             )
 
             7 -> BulkManagementScreen(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(top = padding.calculateTopPadding()),
                 members = members,
                 buildings = buildings,
                 onBulkUpdate = { selected, group, buildingId, target ->
