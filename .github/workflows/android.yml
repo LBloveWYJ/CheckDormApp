@@ -60,7 +60,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          source = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          source = Path("project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt")
           replacement = Path("patches/MembersScreen.kt.txt").read_text()
           text = source.read_text()
           member_pos = text.index("private fun MembersScreen(")
@@ -369,7 +369,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          p = Path("project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt")
           s = p.read_text()
           old = "                }, onDelete = { m -> scope.launch {"
           new = """                }, onBulkAdd = { people -> scope.launch {
@@ -390,7 +390,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
+          p = Path("project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt")
           s = p.read_text()
           marker = "                onReactivate = { m -> scope.launch {"
           callback = """                onHardDelete = { m -> scope.launch {
@@ -430,10 +430,27 @@ jobs:
           patch -p1 --dry-run < ../patches/reselect-bug-fix.patch
           patch -p1 < ../patches/reselect-bug-fix.patch
 
+      - name: Add backup reminder
+        run: |
+          cd project
+          patch -p1 --dry-run < ../patches/backup-reminder.patch
+          patch -p1 < ../patches/backup-reminder.patch
+          grep -q last_backup_millis app/src/main/java/com/example/checkdorm/MainActivity.kt
+
+      - name: Rename package to com.lblovewyj.checkdorm
+        run: |
+          cd project
+          mkdir -p app/src/main/java/com/lblovewyj app/src/test/java/com/lblovewyj
+          mv app/src/main/java/com/example/checkdorm app/src/main/java/com/lblovewyj/checkdorm
+          mv app/src/test/java/com/example/checkdorm app/src/test/java/com/lblovewyj/checkdorm
+          grep -rl 'com.example.checkdorm' app/src app/build.gradle.kts | xargs sed -i 's/com\.example\.checkdorm/com.lblovewyj.checkdorm/g'
+          grep -q 'applicationId = "com.lblovewyj.checkdorm"' app/build.gradle.kts
+          test -f app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt
+
       - name: Inspect patched UI and scheduler
         run: |
-          sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/example/checkdorm/MainActivity.kt
-          grep -n -E 'daily|slots|rested|assignments|轮休|轮休人数' project/app/src/main/java/com/example/checkdorm/scheduling/Scheduler.kt | tail -45
+          sed -n '/private fun MembersScreen(/,/private fun BuildingsScreen(/p' project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt
+          grep -n -E 'daily|slots|rested|assignments|轮休|轮休人数' project/app/src/main/java/com/lblovewyj/checkdorm/scheduling/Scheduler.kt | tail -45
 
       - name: Apply fixed signing config
         run: |
