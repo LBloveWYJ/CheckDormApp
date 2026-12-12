@@ -175,7 +175,7 @@ private fun CheckDormApp(dao: AppDao) {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF2F2F7), Color(0xFFF7EEFF))))) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF5F6F8), Color(0xFFF7EEFF))))) {
         // Soft colour glows behind the glass cards (ColorOS-style ambience).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,

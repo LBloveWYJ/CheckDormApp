@@ -79,9 +79,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 
 
-internal val AppleBlue = Color(0xFF007AFF)
-internal val AppleBackground = Color(0xFFF2F2F7)
-internal val AppleSecondary = Color(0xFF8E8E93)
+internal val AppleBlue = Color(0xFF2F7CF6)
+internal val AppleBackground = Color(0xFFF5F6F8)
+internal val AppleSecondary = Color(0xFF8A919E)
 
 
 @Composable
@@ -115,7 +115,7 @@ internal fun SectionTitle(icon: ImageVector, title: String, tint: Color = AppleB
 }
 
 private val AvatarPalette = listOf(
-    Color(0xFF007AFF), Color(0xFF34C759), Color(0xFFFF9500), Color(0xFFAF52DE),
+    Color(0xFF2F7CF6), Color(0xFF34C759), Color(0xFFFF9500), Color(0xFFAF52DE),
     Color(0xFFFF2D55), Color(0xFF5AC8FA), Color(0xFFFFCC00), Color(0xFF5856D6)
 )
 
@@ -134,7 +134,7 @@ internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFFE5E5EA)),
+        border = BorderStroke(1.dp, Color(0xFFECEEF2)),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
@@ -143,7 +143,7 @@ internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, Color(0xFFE5E5EA)), elevation = CardDefaults.cardElevation(0.dp)) {
+    Card(modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, Color(0xFFECEEF2)), elevation = CardDefaults.cardElevation(0.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AppleBlue)
             Text(label, style = MaterialTheme.typography.labelMedium, color = AppleSecondary)
@@ -223,7 +223,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
         Modifier.fillMaxWidth().height(68.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, Color(0xFFE5E5EA), RoundedCornerShape(28.dp))
+            .border(1.dp, Color(0xFFECEEF2), RoundedCornerShape(28.dp))
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -251,7 +251,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
             Modifier.offset(x = itemWidth * animated + 4.dp, y = 6.dp)
                 .width(itemWidth - 8.dp).height(56.dp)
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color(0x1A007AFF))
+                .background(Color(0x1F2F7CF6))
         )
         Row(Modifier.fillMaxSize()) {
             labels.forEachIndexed { i, label ->

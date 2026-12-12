@@ -139,7 +139,7 @@ internal fun HomeScreen(
                             Text(a.memberName, fontWeight = FontWeight.SemiBold)
                             Text(a.buildingName, color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
                         }
-                        Surface(color = Color(0x1A007AFF), shape = RoundedCornerShape(10.dp)) {
+                        Surface(color = Color(0x1F2F7CF6), shape = RoundedCornerShape(10.dp)) {
                             Text("${a.floor}层", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = AppleBlue, style = MaterialTheme.typography.labelLarge)
                         }
                     }
