@@ -51,7 +51,15 @@ jobs:
 
       - name: Run unit tests
         working-directory: android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
+        run: |
+          set +e
+          ./gradlew --no-daemon :app:testDebugUnitTest > /tmp/gradle-test.log 2>&1
+          code=$?
+          tail -60 /tmp/gradle-test.log
+          if [ $code -ne 0 ]; then
+            grep -E "^e:|error:|FAILED" /tmp/gradle-test.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done
+            exit $code
+          fi
 
       - name: Build release APK
         env:
