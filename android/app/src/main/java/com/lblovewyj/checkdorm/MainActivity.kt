@@ -189,11 +189,11 @@ private fun CheckDormApp(dao: AppDao) {
             )
         },
         bottomBar = {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)) {
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
+                containerColor = MaterialTheme.colorScheme.surface,
                 tonalElevation = 0.dp,
-                modifier = Modifier.clip(RoundedCornerShape(30.dp))
+                modifier = Modifier.clip(RoundedCornerShape(28.dp)).height(68.dp)
             ) {
                 val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")
                 val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.PeopleAlt, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
