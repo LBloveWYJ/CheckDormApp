@@ -56,11 +56,20 @@ jobs:
           ./gradlew --no-daemon :app:testDebugUnitTest > /tmp/gradle-test.log 2>&1
           code=$?
           tail -60 /tmp/gradle-test.log
+          cp /tmp/gradle-test.log "$GITHUB_WORKSPACE/ci-error.log"
           if [ $code -ne 0 ]; then
             grep -E "^e:|error:|FAILED" /tmp/gradle-test.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done
             exit $code
           fi
 
+      - name: Commit error log on failure
+        if: failure()
+        run: |
+          git config user.name Jarvis
+          git config user.email libo123456@muse.ai
+          git add ci-error.log
+          git commit -m "CI error log run ${{ github.run_number }}" || true
+          git push || true
       - name: Build release APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
