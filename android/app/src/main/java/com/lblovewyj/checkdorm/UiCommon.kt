@@ -130,9 +130,9 @@ internal fun MemberAvatar(name: String, modifier: Modifier = Modifier) {
 internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Color(0xFFE5E5EA)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
@@ -140,7 +140,7 @@ internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f)), border = BorderStroke(1.dp, MaterialTheme.colorScheme.surface.copy(alpha = 0.65f)), elevation = CardDefaults.cardElevation(2.dp)) {
+    Card(modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, Color(0xFFE5E5EA)), elevation = CardDefaults.cardElevation(0.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AppleBlue)
             Text(label, style = MaterialTheme.typography.labelMedium, color = AppleSecondary)
