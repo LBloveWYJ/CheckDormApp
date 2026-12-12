@@ -175,7 +175,8 @@ private fun CheckDormApp(dao: AppDao) {
 
     BackHandler(enabled = tab != 0) { tab = 0 }
 
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF5F6F8), Color(0xFFF7EEFF))))) {
+    val hazeState = remember { dev.chrisbanes.haze.HazeState() }
+    Box(Modifier.fillMaxSize().dev.chrisbanes.haze.hazeSource(state = hazeState).background(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF5F6F8), Color(0xFFF7EEFF))))) {
         // Soft colour glows behind the glass cards (ColorOS-style ambience).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
@@ -197,7 +198,7 @@ private fun CheckDormApp(dao: AppDao) {
         },
         bottomBar = {
             Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 12.dp)) {
-                GlassTabBar(tab = if (tab in 0..6) tab else 0, onTab = { tab = it })
+                GlassTabBar(tab = if (tab in 0..6) tab else 0, onTab = { tab = it }, hazeState = hazeState)
             }
         }
     ) { padding ->

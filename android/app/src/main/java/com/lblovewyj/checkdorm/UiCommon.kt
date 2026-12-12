@@ -213,7 +213,7 @@ internal fun DatePickerField(label: String, value: String, onValueChange: (Strin
 }
 
 @Composable
-internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
+internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: dev.chrisbanes.haze.HazeState? = null) {
     val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")
     val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.Groups, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
     var dragIndex by remember { mutableFloatStateOf(-1f) }
@@ -222,7 +222,8 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit) {
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(68.dp)
             .clip(RoundedCornerShape(28.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .then(if (hazeState != null) Modifier.dev.chrisbanes.haze.hazeEffect(state = hazeState) { blurRadius = 24.dp; backgroundColor = Color.White.copy(alpha = 0.55f) } else Modifier)
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
             .border(1.dp, Color(0xFFECEEF2), RoundedCornerShape(28.dp))
             .pointerInput(Unit) {
                 awaitPointerEventScope {
