@@ -7,7 +7,7 @@ import androidx.room.PrimaryKey
 data class Member(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val name: String,
-    val weeklyTarget: Int = 3,
+    val weeklyTarget: Int = 5,
     val consecutiveWorkDays: Int = 0,
     val active: Boolean = true,
     val groupName: String = "男生组",

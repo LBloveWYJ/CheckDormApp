@@ -85,7 +85,7 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
     var detailMember by remember { mutableStateOf<Member?>(null) }
     var editingMember by remember { mutableStateOf<Member?>(null) }
     var editingName by remember { mutableStateOf("") }
-    var editingTarget by remember { mutableStateOf("3") }
+    var editingTarget by remember { mutableStateOf("5") }
     var confirmingMember by remember { mutableStateOf<Member?>(null) }
     var deletingMember by remember { mutableStateOf<Member?>(null) }
     var showBulkAdd by remember { mutableStateOf(false) }

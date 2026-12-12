@@ -86,7 +86,7 @@ object BackupManager {
         val scheduleDays = mutableListOf<ScheduleDay>()
         val operationLogs = mutableListOf<ScheduleOperationLog>()
         val memberChangeLogs = mutableListOf<MemberChangeLog>()
-        root.getJSONArray("members").objects { members += Member(it.getLong("id"), it.getString("name"), it.optInt("weeklyTarget", 3), it.optInt("consecutiveWorkDays", 0), it.optBoolean("active", true), it.optString("groupName", "男生组"), if (it.has("buildingId") && !it.isNull("buildingId")) it.getLong("buildingId") else null) }
+        root.getJSONArray("members").objects { members += Member(it.getLong("id"), it.getString("name"), it.optInt("weeklyTarget", 5), it.optInt("consecutiveWorkDays", 0), it.optBoolean("active", true), it.optString("groupName", "男生组"), if (it.has("buildingId") && !it.isNull("buildingId")) it.getLong("buildingId") else null) }
         root.getJSONArray("buildings").objects { buildings += Building(it.getLong("id"), it.getString("name"), it.getInt("totalFloors"), it.getInt("firstCheckFloor"), it.getInt("lastCheckFloor"), it.getInt("peoplePerFloor"), it.optBoolean("enabled", true), it.optString("groupName", "男生组")) }
         root.getJSONArray("leaves").objects { leaves += LeavePeriod(it.getLong("id"), it.getLong("memberId"), it.getString("startDate"), it.getString("endDate"), it.optString("note", "")) }
         root.getJSONArray("assignments").objects { assignments += Assignment(it.getLong("id"), it.getString("date"), it.getLong("memberId"), it.getString("memberName"), it.getString("buildingName"), it.getInt("floor"), it.optString("status", "已安排")) }

@@ -108,7 +108,7 @@ private fun CheckDormApp(dao: AppDao) {
     val memberChangeLogs by dao.memberChangeLogs().collectAsStateWithLifecycle(emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var memberName by rememberSaveable { mutableStateOf("") }
-    var weeklyTarget by rememberSaveable { mutableStateOf("3") }
+    var weeklyTarget by rememberSaveable { mutableStateOf("5") }
     var buildingName by rememberSaveable { mutableStateOf("") }
     var floors by rememberSaveable { mutableStateOf("6") }
     var firstFloor by rememberSaveable { mutableStateOf("2") }
@@ -230,7 +230,7 @@ private fun CheckDormApp(dao: AppDao) {
                 onAdd = {
                     val n = memberName.trim()
                     if (n.isNotEmpty()) scope.launch {
-                        val id = dao.addMember(Member(name = n, weeklyTarget = weeklyTarget.toIntOrNull()?.coerceAtLeast(0) ?: 3))
+                        val id = dao.addMember(Member(name = n, weeklyTarget = weeklyTarget.toIntOrNull()?.coerceAtLeast(0) ?: 5))
                         dao.addMemberChangeLog(MemberChangeLog(memberId = id, memberName = n, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "新成员加入", afterValue = "男生组 / 未分配楼栋", note = "请到组织架构页面设置人员组和所属楼栋。"))
                         memberName = ""
                     }
