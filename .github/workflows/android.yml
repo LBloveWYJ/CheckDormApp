@@ -60,7 +60,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          source = Path("project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt")
+          source = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
           replacement = Path("patches/MembersScreen.kt.txt").read_text()
           text = source.read_text()
           member_pos = text.index("private fun MembersScreen(")
@@ -369,7 +369,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt")
+          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
           s = p.read_text()
           old = "                }, onDelete = { m -> scope.launch {"
           new = """                }, onBulkAdd = { people -> scope.launch {
@@ -390,7 +390,7 @@ jobs:
         run: |
           python3 - <<'PY'
           from pathlib import Path
-          p = Path("project/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt")
+          p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
           s = p.read_text()
           marker = "                onReactivate = { m -> scope.launch {"
           callback = """                onHardDelete = { m -> scope.launch {
