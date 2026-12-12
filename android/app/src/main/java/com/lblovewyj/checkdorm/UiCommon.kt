@@ -150,7 +150,9 @@ internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 internal fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
-    Card(modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), border = BorderStroke(1.dp, Color(0xFFECEEF2)), elevation = CardDefaults.cardElevation(0.dp)) {
+    val tints = listOf(Color(0xFFEAF1FE), Color(0xFFE9F8EF), Color(0xFFFFF3E2))
+    val tint = tints[(label.hashCode().mod(tints.size))]
+    Card(modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = tint), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)), elevation = CardDefaults.cardElevation(0.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AppleBlue)
             Text(label, style = MaterialTheme.typography.labelMedium, color = AppleSecondary)
