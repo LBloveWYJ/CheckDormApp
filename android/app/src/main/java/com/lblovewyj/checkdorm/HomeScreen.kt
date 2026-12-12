@@ -1,0 +1,182 @@
+package com.lblovewyj.checkdorm
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PeopleAlt
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lblovewyj.checkdorm.data.*
+import com.lblovewyj.checkdorm.scheduling.Scheduler
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.DayOfWeek
+import java.time.ZoneOffset
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.sp
+
+
+internal val AppleBlue = Color(0xFF007AFF)
+internal val AppleBackground = Color(0xFFF2F2F7)
+internal val AppleSecondary = Color(0xFF8E8E93)
+
+
+@Composable
+internal fun HomeScreen(
+    modifier: Modifier, members: List<Member>, buildings: List<Building>, todayAssignments: List<Assignment>, todayRests: List<RestRecord>,
+    message: String, selectedBuildingIds: Set<Long>, onToggleBuilding: (Long) -> Unit, inspectionMode: Boolean, onInspectionMode: (Boolean) -> Unit, onGenerate: () -> Unit
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item { PageHeading("今日查寝", "${LocalDate.now()} · 本周排班概览") }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                StatCard("${members.count { it.active }}", "在用成员", Modifier.weight(1f))
+                StatCard("${buildings.size}", "已配置楼栋", Modifier.weight(1f))
+                StatCard("${todayRests.size}", "今日轮休", Modifier.weight(1f))
+            }
+        }
+        item {
+            SoftCard {
+            SectionTitle(Icons.Default.Tune, "排班模式")
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SegmentedButton(selected = !inspectionMode, onClick = { onInspectionMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("日常查寝") }
+                SegmentedButton(selected = inspectionMode, onClick = { onInspectionMode(true) }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text("大检查") }
+            }
+            Text(if (inspectionMode) "大检查：允许跨楼栋、跨楼层调配人员。" else "日常：人员只能检查自己所属的楼栋，且人员组必须与楼栋匹配。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("选择检查楼栋", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.weight(1f))
+                    Text("可多选", style = MaterialTheme.typography.labelSmall, color = AppleSecondary)
+                }
+                if (buildings.isEmpty()) Text("请先在「楼栋」页面添加楼栋。", color = AppleSecondary)
+                else if (selectedBuildingIds.isEmpty()) Text("请至少选择一栋楼后再生成排班。", color = AppleSecondary)
+                buildings.forEach { b ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = b.id in selectedBuildingIds, onCheckedChange = { onToggleBuilding(b.id) })
+                        Column(Modifier.weight(1f)) {
+                            Text(b.name, fontWeight = FontWeight.Medium)
+                            Text("${b.firstCheckFloor}-${b.lastCheckFloor}层 · 每层${b.peoplePerFloor}人", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+                PrimaryButton("生成 / 重新抽选今日排班", onGenerate)
+                if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        item {
+            SoftCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SectionTitle(Icons.Default.Assignment, "今日任务")
+                    Spacer(Modifier.weight(1f))
+                    Text("${todayAssignments.size} 项", color = AppleSecondary, style = MaterialTheme.typography.labelMedium)
+                }
+                if (todayAssignments.isEmpty()) Text("暂时还没有排班结果。", color = AppleSecondary)
+                else todayAssignments.sortedWith(compareBy<Assignment> { it.buildingName }.thenBy { it.floor }.thenBy { it.memberName }).forEachIndexed { index, a ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MemberAvatar(a.memberName)
+                        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(a.memberName, fontWeight = FontWeight.SemiBold)
+                            Text(a.buildingName, color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Surface(color = Color(0x1A007AFF), shape = RoundedCornerShape(10.dp)) {
+                            Text("${a.floor}层", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = AppleBlue, style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    if (index != todayAssignments.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                }
+                if (todayAssignments.isNotEmpty()) {
+                    val clipboard = LocalClipboardManager.current
+                    val haptic = LocalHapticFeedback.current
+                    var copied by remember { mutableStateOf(false) }
+                    OutlinedButton(onClick = {
+                        val text = buildString {
+                            appendLine("【查寝排班】${LocalDate.now()}")
+                            todayAssignments.sortedWith(compareBy<Assignment> { it.buildingName }.thenBy { it.floor }).forEach { a ->
+                                appendLine("${a.buildingName} ${a.floor}层：${a.memberName}")
+                            }
+                            if (todayRests.isNotEmpty()) appendLine("轮休：${todayRests.joinToString("、") { it.memberName }}")
+                        }.trim()
+                        clipboard.setText(AnnotatedString(text))
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        copied = true
+                    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (copied) "已复制，去群里粘贴吧" else "一键复制排班文字")
+                    }
+                }
+                if (todayRests.isNotEmpty()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
+                    Text("今日轮休 · ${todayRests.size} 人", fontWeight = FontWeight.SemiBold)
+                    Text(todayRests.joinToString("、") { it.memberName }, color = AppleSecondary, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        item { Spacer(Modifier.height(8.dp)) }
+    }
+}
+

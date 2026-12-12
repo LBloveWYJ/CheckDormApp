@@ -1,65 +1,88 @@
-from pathlib import Path
-p = Path("project/app/src/main/java/com/example/checkdorm/MainActivity.kt")
-s = p.read_text()
-old_top = '''                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
-            )'''
-new_top = '''                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                actions = { TextButton(onClick = { tab = 7 }) { Text("批量管理") } }
-            )'''
-if old_top not in s:
-    raise SystemExit("Could not add compact bulk-management top-bar action")
-s = s.replace(old_top, new_top, 1)
+package com.lblovewyj.checkdorm
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 
-needle = '''            6 -> StatisticsScreen(
-                modifier = Modifier.padding(padding),
-                members = members,
-                assignments = assignments,
-                rests = rests
-            )
-'''
-case = r'''
-            7 -> BulkManagementScreen(
-                modifier = Modifier.padding(padding),
-                members = members,
-                buildings = buildings,
-                onBulkUpdate = { selected, group, buildingId, target ->
-                    scope.launch {
-                        selected.forEach { member ->
-                            val oldBuilding = buildings.firstOrNull { it.id == member.buildingId }?.name ?: "未分配楼栋"
-                            val newBuilding = buildings.firstOrNull { it.id == buildingId }?.name ?: "未分配楼栋"
-                            val updated = member.copy(groupName = group, buildingId = buildingId, weeklyTarget = target ?: member.weeklyTarget)
-                            dao.updateMember(updated)
-                            dao.addMemberChangeLog(MemberChangeLog(
-                                memberId = member.id, memberName = member.name,
-                                changedAtEpochMillis = System.currentTimeMillis(),
-                                effectiveDate = LocalDate.now().toString(),
-                                changeType = "批量人员调整",
-                                beforeValue = member.groupName + " / " + oldBuilding + " / 周目标" + member.weeklyTarget,
-                                afterValue = group + " / " + newBuilding + " / 周目标" + updated.weeklyTarget,
-                                note = "批量管理操作；历史排班快照保持不变，已生成的未来任务不会自动改写，请管理员检查受影响日期。"
-                            ))
-                        }
-                        message = "已批量更新 " + selected.size + " 名成员。历史任务未改动，请检查已有未来排班。"
-                    }
-                },
-                onBulkCreateBuildings = { newBuildings ->
-                    scope.launch {
-                        val existing = buildings.map { it.name.trim().lowercase() }.toSet()
-                        val unique = newBuildings.filter { it.name.trim().lowercase() !in existing }
-                        unique.forEach { dao.addBuilding(it) }
-                        message = if (unique.isEmpty()) "没有新增楼栋：名称可能已存在。" else "已批量创建 " + unique.size + " 栋楼。"
-                    }
-                },
-                message = message
-            )
-'''
-if "7 -> BulkManagementScreen(" not in s:
-    if needle not in s: raise SystemExit("StatisticsScreen insertion point missing")
-    s = s.replace(needle, needle + case, 1)
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.EventBusy
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PeopleAlt
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.lblovewyj.checkdorm.data.*
+import com.lblovewyj.checkdorm.scheduling.Scheduler
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.DayOfWeek
+import java.time.ZoneOffset
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Assignment
+import androidx.compose.material.icons.filled.Backup
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Groups
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.sp
 
-screen = r'''
+
+internal val AppleBlue = Color(0xFF007AFF)
+internal val AppleBackground = Color(0xFFF2F2F7)
+internal val AppleSecondary = Color(0xFF8E8E93)
+
+
 @Composable
-private fun BulkManagementScreen(
+internal fun BulkManagementScreen(
     modifier: Modifier,
     members: List<Member>,
     buildings: List<Building>,
@@ -221,12 +244,3 @@ private fun BulkManagementScreen(
     }
 }
 
-'''
-if "private fun BulkManagementScreen(" not in s:
-    marker = "@Composable\nprivate fun OrganizationScreen("
-    if marker not in s: raise SystemExit("OrganizationScreen insertion point missing")
-    s = s.replace(marker, screen + marker, 1)
-p.write_text(s)
-print("Added bulk member and building management.")
-assert '7 -> BulkManagementScreen(' in s
-assert 'private fun BulkManagementScreen(' in s
