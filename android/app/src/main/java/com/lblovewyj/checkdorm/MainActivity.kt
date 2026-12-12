@@ -187,8 +187,12 @@ private fun CheckDormApp(dao: AppDao) {
                         Text("本地排班 · 无需联网", style = MaterialTheme.typography.labelSmall, color = AppleSecondary)
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background.copy(alpha = 0.55f)),
-                actions = { TextButton(onClick = { tab = 7 }) { Text("批量管理") } }
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.White.copy(alpha = 0.55f)),
+                actions = {
+                    Surface(color = Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f))) {
+                        TextButton(onClick = { tab = 7 }) { Text("批量管理") }
+                    }
+                }
             )
         },
         bottomBar = {
