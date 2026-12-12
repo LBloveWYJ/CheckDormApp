@@ -12,8 +12,8 @@ android {
         applicationId = "com.lblovewyj.checkdorm"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "1.9.3"
+        versionCode = 16
+        versionName = "1.9.4"
     }
     // Fixed signing when CI provides the keystore via environment (GitHub Secrets).
     // Without it, builds fall back to the default debug signature.
