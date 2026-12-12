@@ -34,6 +34,14 @@ jobs:
             echo "KEYSTORE_BASE64 secret not set; falling back to debug signature."
           fi
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -75,7 +83,7 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: checkdorm
         working-directory: android
-        run: ./gradlew --no-daemon :app:assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease || ./gradlew --no-daemon :app:assembleRelease
 
       - name: Publish APK to GitHub Release
         if: success()
