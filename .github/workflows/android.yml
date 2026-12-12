@@ -536,3 +536,5 @@ jobs:
           if-no-files-found: error
 
 # Fixed signing secrets added; verification build.
+
+# Re-run after transient step failure.
