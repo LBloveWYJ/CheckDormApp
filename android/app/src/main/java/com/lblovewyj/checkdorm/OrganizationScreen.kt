@@ -76,9 +76,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 
 
-internal val AppleBlue = Color(0xFF007AFF)
-internal val AppleBackground = Color(0xFFF2F2F7)
-internal val AppleSecondary = Color(0xFF8E8E93)
 
 
 @Composable
