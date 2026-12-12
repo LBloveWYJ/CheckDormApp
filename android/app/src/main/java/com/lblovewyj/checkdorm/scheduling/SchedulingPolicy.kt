@@ -1,4 +1,4 @@
-package com.example.checkdorm.scheduling
+package com.lblovewyj.checkdorm.scheduling
 
 import java.time.LocalDate
 import kotlin.random.Random

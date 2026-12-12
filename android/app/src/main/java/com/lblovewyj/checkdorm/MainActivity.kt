@@ -1,4 +1,4 @@
-package com.example.checkdorm
+package com.lblovewyj.checkdorm
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -41,8 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.checkdorm.data.*
-import com.example.checkdorm.scheduling.Scheduler
+import com.lblovewyj.checkdorm.data.*
+import com.lblovewyj.checkdorm.scheduling.Scheduler
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.DayOfWeek
@@ -109,7 +109,7 @@ private fun CheckDormApp(dao: AppDao) {
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             runCatching { BackupManager.export(context, AppDatabase.get(context), uri) }
-                .onSuccess { message = "备份成功，文件已保存到你选择的位置。" }
+                .onSuccess { context.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE).edit().putLong("last_backup_millis", System.currentTimeMillis()).apply(); message = "备份成功，文件已保存到你选择的位置。" }
                 .onFailure { message = "备份失败：${it.message ?: "未知错误"}" }
         }
     }
@@ -1051,6 +1051,15 @@ private fun RecordsScreen(
         SoftCard {
             Text("数据备份与恢复", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("备份包含人员、楼栋、请假、排班历史、轮休和每日生成状态。恢复会替换当前本地数据，建议先备份现有数据。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+            val backupContext = LocalContext.current
+            val lastBackupMillis = remember(message) { backupContext.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE).getLong("last_backup_millis", 0L) }
+            val backupReminder = if (lastBackupMillis == 0L) {
+                "尚未备份过。卸载应用会清空全部记录，建议现在导出一份。"
+            } else {
+                val days = (System.currentTimeMillis() - lastBackupMillis) / 86_400_000L
+                if (days >= 7) "距上次备份已 $days 天，建议重新导出一份。" else "距上次备份 $days 天。"
+            }
+            Text(backupReminder, color = if (lastBackupMillis == 0L || (System.currentTimeMillis() - lastBackupMillis) / 86_400_000L >= 7) MaterialTheme.colorScheme.error else AppleSecondary, style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedButton(onClick = onBackup, modifier = Modifier.weight(1f)) { Text("导出备份") }
                 Button(onClick = onRestore, modifier = Modifier.weight(1f)) { Text("恢复备份") }

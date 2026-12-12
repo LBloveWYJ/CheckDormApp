@@ -6,10 +6,10 @@ plugins {
 }
 
 android {
-    namespace = "com.example.checkdorm"
+    namespace = "com.lblovewyj.checkdorm"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.checkdorm"
+        applicationId = "com.lblovewyj.checkdorm"
         minSdk = 26
         targetSdk = 35
         versionCode = 15

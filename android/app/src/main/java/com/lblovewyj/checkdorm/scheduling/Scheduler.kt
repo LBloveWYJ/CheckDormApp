@@ -1,7 +1,7 @@
-package com.example.checkdorm.scheduling
+package com.lblovewyj.checkdorm.scheduling
 
 import androidx.room.withTransaction
-import com.example.checkdorm.data.*
+import com.lblovewyj.checkdorm.data.*
 import java.time.LocalDate
 
 /**

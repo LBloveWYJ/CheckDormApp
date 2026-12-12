@@ -1,4 +1,4 @@
-package com.example.checkdorm.data
+package com.lblovewyj.checkdorm.data
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
