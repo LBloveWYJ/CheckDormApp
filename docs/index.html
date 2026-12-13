@@ -15,22 +15,24 @@ function save(){localStorage.setItem('members',JSON.stringify(members));render()
 function render(){document.getElementById('list').innerHTML=members.map((m,i)=>'<div class="item">'+m+' <a href="#" onclick="del('+i+');return false">删除</a></div>').join('')||'暂无成员'}
 function add(){let v=document.getElementById('name').value.trim();if(v){members.push(v);document.getElementById('name').value='';save()}}
 function del(i){members.splice(i,1);save()}
-function gen(){let s=[...members].sort(()=>Math.random()-0.5);document.getElementById('result').innerHTML='<p>'+new Date().toLocaleDateString()+' 排班：'+s.join('、')+'</p>'}
-async function pull(){
-  let code=document.getElementById('code').value.trim();
-  if(!code){alert('先输入同步码');return}
-  document.getElementById('syncmsg').textContent='拉取中...';
-  try{
-    let r=await fetch('https://msytkmxcphxdlqdlydkh.supabase.co/rest/v1/rpc/download_backup',{method:'POST',headers:{'apikey':'sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Authorization':'Bearer sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Content-Type':'application/json'},body:JSON.stringify({p_code:code})});
-    let data=await r.json();
-    if(!data){document.getElementById('syncmsg').textContent='云端没有数据';return}
-    let backup=JSON.parse(data);
-    members=(backup.members||[]).filter(m=>m.active).map(m=>m.name+' · '+(m.groupName||'')+' · 周目标'+m.weeklyTarget);
-    localStorage.setItem('buildings',JSON.stringify(backup.buildings||[]));
-    localStorage.setItem('assignments',JSON.stringify(backup.assignments||[]));
-    save(); renderExtra();
-    document.getElementById('syncmsg').textContent='拉取成功，共 '+members.length+' 人';
-  }catch(e){document.getElementById('syncmsg').textContent='拉取失败：'+e}
+function gen(){
+  let b=JSON.parse(localStorage.getItem('buildings')||'[]');
+  let pool=[...members].sort(()=>Math.random()-0.5);
+  let html='<h4>'+new Date().toLocaleDateString()+' 排班</h4>';
+  if(!b.length){html+='<p>'+pool.join('、')+'</p>'}
+  else{
+    let i=0;
+    b.forEach(x=>{
+      html+='<div class="item"><b>'+x.name+'</b><br>';
+      for(let f=x.firstCheckFloor;f<=x.lastCheckFloor;f++){
+        let people=pool.slice(i,i+x.peoplePerFloor); i+=x.peoplePerFloor;
+        html+=f+'层：'+(people.join('、')||'—')+'<br>';
+      }
+      html+='</div>';
+    });
+    if(i<pool.length) html+='<div class="item">轮休：'+pool.slice(i).join('、')+'</div>';
+  }
+  document.getElementById('result').innerHTML=html;
 }
 function importFile(){
   let f=document.getElementById('file').files[0];
