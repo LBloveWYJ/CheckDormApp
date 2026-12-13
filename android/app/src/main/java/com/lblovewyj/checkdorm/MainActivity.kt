@@ -131,6 +131,20 @@ private fun CheckDormApp(dao: AppDao) {
     val operationLogs by dao.operationLogs().collectAsStateWithLifecycle(emptyList())
     val memberChangeLogs by dao.memberChangeLogs().collectAsStateWithLifecycle(emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val autoSyncContext = androidx.compose.ui.platform.LocalContext.current
+    val autoSyncScope = rememberCoroutineScope()
+    LaunchedEffect(Unit) {
+        val prefs = autoSyncContext.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean("auto_sync", false)) {
+            runCatching {
+                val file = java.io.File(autoSyncContext.cacheDir, "cloud-backup.json")
+                com.lblovewyj.checkdorm.data.BackupManager.export(autoSyncContext, AppDatabase.get(autoSyncContext), android.net.Uri.fromFile(file))
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    com.lblovewyj.checkdorm.data.CloudSync.upload(syncCode(autoSyncContext), file.readText())
+                }
+            }
+        }
+    }
     val guideContext = androidx.compose.ui.platform.LocalContext.current
     var showGuide by remember { mutableStateOf(!guideContext.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE).getBoolean("first_run_guide_done", false)) }
     if (showGuide) {
