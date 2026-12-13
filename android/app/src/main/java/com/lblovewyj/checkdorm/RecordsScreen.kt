@@ -152,6 +152,13 @@ internal fun RecordsScreen(
                 Button(onClick = onCloudUpload, modifier = Modifier.weight(1f)) { Text("上传到云端") }
                 OutlinedButton(onClick = onCloudDownload, modifier = Modifier.weight(1f)) { Text("从云端恢复") }
             }
+            val syncPrefs = LocalContext.current.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE)
+            var syncCodeText by remember { mutableStateOf(syncPrefs.getString("sync_code", "") ?: "") }
+            Text("同步码（换手机恢复时输入同一串，妥善保存）", style = MaterialTheme.typography.bodySmall, color = AppleSecondary)
+            OutlinedTextField(value = syncCodeText, onValueChange = { syncCodeText = it }, modifier = Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(14.dp), placeholder = { Text("上传后自动生成") })
+            OutlinedButton(onClick = {
+                if (syncCodeText.isNotBlank()) syncPrefs.edit().putString("sync_code", syncCodeText.trim()).apply()
+            }, modifier = Modifier.fillMaxWidth()) { Text("保存同步码") }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             val versionContext = LocalContext.current
             val versionName = remember { runCatching { versionContext.packageManager.getPackageInfo(versionContext.packageName, 0).versionName }.getOrNull() ?: "" }
