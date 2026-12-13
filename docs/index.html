@@ -2,11 +2,11 @@
 <title>查寝排班助手（网页版）</title>
 <style>body{font-family:-apple-system,sans-serif;background:linear-gradient(180deg,#EDF3FE,#F5F6F8 40%,#F3EFFA);margin:0;padding:20px;color:#111}h1{font-size:32px;margin:8px 0 4px}.card{background:rgba(255,255,255,.92);border-radius:22px;padding:20px;margin:16px 0;box-shadow:0 8px 24px rgba(30,60,120,.08)}input,button{font-size:16px;padding:12px;border-radius:12px;border:1px solid #ddd;width:100%;box-sizing:border-box;margin:6px 0}button{background:#2F7CF6;color:#fff;border:none}.item{padding:12px 0;border-bottom:1px solid #eee;line-height:1.9}.chip{display:inline-block;background:#2F7CF6;color:#fff;font-weight:600;border-radius:999px;padding:4px 12px;margin:3px;font-size:15px}.floor{color:#111;font-size:16px;font-weight:700;margin-top:12px}.rest .chip{background:#E5E7EB;color:#666;font-weight:400}</style></head>
 <body><h1>查寝排班助手</h1><p>网页版 · 数据存在本机浏览器</p>
-<details class="card"><summary><b>云同步</b></summary><input id="code" placeholder="输入同步码"><button onclick="pull()">从云端拉取</button><div id="syncmsg"></div></div>
-<details class="card"><summary><b>导入备份文件</b></summary><input type="file" id="file" accept=".json"><button onclick="importFile()">导入</button></div>
-<details class="card"><summary><b>添加成员</b></summary><input id="name" placeholder="姓名"><button onclick="add()">添加</button></div>
-<details class="card"><summary><b>成员名单</b></summary><div id="list"></div></div>
-<details class="card"><summary><b>楼栋</b></summary><div id="buildings"></div></div>
+<details class="card"><summary><b>云同步</b></summary><input id="code" placeholder="输入同步码"><button onclick="pull()">从云端拉取</button><div id="syncmsg"></div></details>
+<details class="card"><summary><b>导入备份文件</b></summary><input type="file" id="file" accept=".json"><button onclick="importFile()">导入</button></details>
+<details class="card"><summary><b>添加成员</b></summary><input id="name" placeholder="姓名"><button onclick="add()">添加</button></details>
+<details class="card"><summary><b>成员名单</b></summary><div id="list"></div></details>
+<details class="card"><summary><b>楼栋</b></summary><div id="buildings"></div></details>
 <details class="card"><summary><b>排班记录</b></summary><div id="assignments"></div></details>
 <div class="card"><button onclick="gen()">生成今日排班（随机）</button><div id="result"></div></div>
 <script>
