@@ -150,7 +150,7 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
             val parts = line.trim().split(Regex("[,，\\t]"), limit = 2)
             val personName = parts.firstOrNull()?.trim().orEmpty()
             if (personName.isBlank()) null else {
-                val count = parts.getOrNull(1)?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 3
+                val count = parts.getOrNull(1)?.trim()?.toIntOrNull()?.coerceAtLeast(0) ?: 5
                 personName to count
             }
         }.distinctBy { it.first.lowercase() }.filterNot { it.first.lowercase() in existingNames }
