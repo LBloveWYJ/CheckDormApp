@@ -204,7 +204,7 @@ private fun CheckDormApp(dao: AppDao) {
         // Soft colour glows behind the glass cards (ColorOS-style ambience).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
-        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(horizontal = 16.dp, bottom = 8.dp)) },
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) },
         topBar = {
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(end = 16.dp, top = 8.dp), contentAlignment = Alignment.TopEnd) {
                 Surface(color = if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.8f)), shadowElevation = if (tab == 7) 6.dp else 0.dp) {
