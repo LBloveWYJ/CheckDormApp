@@ -161,6 +161,20 @@ internal fun StatisticsScreen(
             }
         }
         SoftCard {
+            SectionTitle(Icons.Default.BarChart, "本周任务分布")
+            val maxCount = (weeklyRows.maxOfOrNull { it.weekCount } ?: 1).coerceAtLeast(1)
+            weeklyRows.sortedByDescending { it.weekCount }.take(8).forEach { row ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(row.name, modifier = Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                    Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFEAF1FE))) {
+                        Box(Modifier.fillMaxWidth(row.weekCount.toFloat() / maxCount).height(14.dp).clip(RoundedCornerShape(7.dp)).background(AppleBlue))
+                    }
+                    Text("${row.weekCount}", style = MaterialTheme.typography.bodySmall, color = AppleSecondary)
+                }
+            }
+            if (weeklyRows.isEmpty()) Text("暂无数据。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        SoftCard {
             Text("统计口径", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text("查寝任务按楼层分配条数统计；轮休按每条轮休记录统计。同一成员在不同楼层的任务会分别计数。每周从周一开始。", style = MaterialTheme.typography.bodySmall, color = AppleSecondary)
         }

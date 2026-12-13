@@ -85,6 +85,15 @@ import androidx.compose.ui.unit.sp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching {
+                java.io.File(filesDir, "crash-log.txt").writeText(
+                    java.time.LocalDateTime.now().toString() + "\n" + throwable.stackTraceToString()
+                )
+            }
+            defaultHandler?.uncaughtException(thread, throwable)
+        }
         val dao = AppDatabase.get(this).dao()
         setContent { CheckDormTheme { CheckDormApp(dao) } }
     }

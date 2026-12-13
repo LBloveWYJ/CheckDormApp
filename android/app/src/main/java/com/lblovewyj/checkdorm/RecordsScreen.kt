@@ -96,6 +96,7 @@ internal fun RecordsScreen(
     message: String
 ) {
     var confirmUndo by remember { mutableStateOf(false) }
+    var statusFilter by remember { mutableStateOf("全部") }
     val latestGeneratedDay = scheduleDays.firstOrNull()?.date
     ScreenColumn(modifier) {
         PageHeading("排班记录", "查看历史任务与轮休情况")
@@ -147,10 +148,18 @@ internal fun RecordsScreen(
             val versionContext = LocalContext.current
             val versionName = remember { runCatching { versionContext.packageManager.getPackageInfo(versionContext.packageName, 0).versionName }.getOrNull() ?: "" }
             Text("查寝排班助手 v$versionName", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = {
+                runCatching { versionContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/LBloveWYJ/CheckDormApp/releases"))) }
+            }, modifier = Modifier.fillMaxWidth()) { Text("检查更新") }
         }
         Text("最近查寝任务（点击编辑可调整人员、楼栋和楼层）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("全部", "已安排", "因请假取消").forEach { f ->
+                FilterChip(selected = statusFilter == f, onClick = { statusFilter = f }, label = { Text(f) })
+            }
+        }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            assignments.forEach { assignment ->
+            assignments.filter { statusFilter == "全部" || it.status == statusFilter }.forEach { assignment ->
                 var editing by remember(assignment.id) { mutableStateOf(false) }
                 Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(0.dp)) {
                     ListItem(
