@@ -2,6 +2,7 @@
 <title>查寝排班助手（网页版）</title>
 <style>body{font-family:-apple-system,sans-serif;background:#F5F6F8;margin:0;padding:20px}h1{font-size:28px}.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0}input,button{font-size:16px;padding:12px;border-radius:12px;border:1px solid #ddd;width:100%;box-sizing:border-box;margin:6px 0}button{background:#2F7CF6;color:#fff;border:none}.item{padding:10px 0;border-bottom:1px solid #eee}</style></head>
 <body><h1>查寝排班助手</h1><p>网页版 · 数据存在本机浏览器</p>
+<div class="card"><h3>云同步</h3><input id="code" placeholder="输入同步码"><button onclick="pull()">从云端拉取</button><div id="syncmsg"></div></div>
 <div class="card"><h3>添加成员</h3><input id="name" placeholder="姓名"><button onclick="add()">添加</button></div>
 <div class="card"><h3>成员名单</h3><div id="list"></div></div>
 <div class="card"><button onclick="gen()">生成今日排班（随机）</button><div id="result"></div></div>
@@ -12,5 +13,19 @@ function render(){document.getElementById('list').innerHTML=members.map((m,i)=>'
 function add(){let v=document.getElementById('name').value.trim();if(v){members.push(v);document.getElementById('name').value='';save()}}
 function del(i){members.splice(i,1);save()}
 function gen(){let s=[...members].sort(()=>Math.random()-0.5);document.getElementById('result').innerHTML='<p>'+new Date().toLocaleDateString()+' 排班：'+s.join('、')+'</p>'}
+async function pull(){
+  let code=document.getElementById('code').value.trim();
+  if(!code){alert('先输入同步码');return}
+  document.getElementById('syncmsg').textContent='拉取中...';
+  try{
+    let r=await fetch('https://msytkmxcphxdlqdlydkh.supabase.co/rest/v1/rpc/download_backup',{method:'POST',headers:{'apikey':'sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Authorization':'Bearer sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Content-Type':'application/json'},body:JSON.stringify({p_code:code})});
+    let data=await r.json();
+    if(!data){document.getElementById('syncmsg').textContent='云端没有数据';return}
+    let backup=JSON.parse(data);
+    members=(backup.members||[]).filter(m=>m.active).map(m=>m.name);
+    save();
+    document.getElementById('syncmsg').textContent='拉取成功，共 '+members.length+' 人';
+  }catch(e){document.getElementById('syncmsg').textContent='拉取失败：'+e}
+}
 render();
 </script></body></html>
