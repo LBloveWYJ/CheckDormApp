@@ -25,7 +25,7 @@ async function pull(){
     let data=await r.json();
     if(!data){document.getElementById('syncmsg').textContent='云端没有数据';return}
     let backup=JSON.parse(data);
-    members=(backup.members||[]).filter(m=>m.active).map(m=>m.name);
+    members=(backup.members||[]).filter(m=>m.active).map(m=>m.name+' · '+(m.groupName||'')+' · 周目标'+m.weeklyTarget);
     localStorage.setItem('buildings',JSON.stringify(backup.buildings||[]));
     localStorage.setItem('assignments',JSON.stringify(backup.assignments||[]));
     save(); renderExtra();
@@ -37,7 +37,7 @@ function importFile(){
   if(!f){alert('先选备份文件');return}
   f.text().then(t=>{
     let backup=JSON.parse(t);
-    members=(backup.members||[]).filter(m=>m.active).map(m=>m.name);
+    members=(backup.members||[]).filter(m=>m.active).map(m=>m.name+' · '+(m.groupName||'')+' · 周目标'+m.weeklyTarget);
     localStorage.setItem('buildings',JSON.stringify(backup.buildings||[]));
     localStorage.setItem('assignments',JSON.stringify(backup.assignments||[]));
     save(); renderExtra(); alert('导入成功，共 '+members.length+' 人');
