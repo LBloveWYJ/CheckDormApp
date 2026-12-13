@@ -95,7 +95,7 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(bottom = 40.dp)
+        contentPadding = PaddingValues(top = 56.dp, bottom = 140.dp)
     ) {
         item { PageHeading("人员管理", "维护成员名单与个人每周任务次数") }
         item {
