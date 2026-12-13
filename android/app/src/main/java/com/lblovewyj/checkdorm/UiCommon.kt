@@ -92,7 +92,6 @@ internal object ScrollStateHolder { var value by mutableIntStateOf(0) }
 @Composable
 internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalOverscrollConfiguration provides null) {
     LaunchedEffect(scrollState.value) { ScrollStateHolder.value = scrollState.value }
     Column(
         modifier = modifier.fillMaxSize()
@@ -102,7 +101,6 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
         verticalArrangement = Arrangement.spacedBy(18.dp),
         content = content
     )
-    }
 }
 
 @Composable
@@ -230,7 +228,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? =
     val labels = listOf("首页", "人员", "楼栋", "组织", "请假", "记录", "统计")
     val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.Groups, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
     var dragIndex by remember { mutableFloatStateOf(-1f) }
-    val target = if (dragIndex >= 0f) dragIndex else tab.toFloat()
+    val target = if (dragIndex >= 0f) (dragIndex - 0.5f).coerceIn(0f, 6f) else tab.toFloat()
     val animated by animateFloatAsState(target, spring(dampingRatio = 0.72f, stiffness = 420f), label = "tabIndicator")
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(68.dp)
