@@ -95,6 +95,8 @@ class MainActivity : ComponentActivity() {
             defaultHandler?.uncaughtException(thread, throwable)
         }
         val dao = AppDatabase.get(this).dao()
+        val accentValue = getSharedPreferences("checkdorm_prefs", MODE_PRIVATE).getInt("theme_accent", 0)
+        if (accentValue != 0) ThemeAccent.color = Color(accentValue)
         setContent { CheckDormTheme { CheckDormApp(dao) } }
     }
 }

@@ -151,6 +151,27 @@ internal fun RecordsScreen(
             OutlinedButton(onClick = {
                 runCatching { versionContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/LBloveWYJ/CheckDormApp/releases"))) }
             }, modifier = Modifier.fillMaxWidth()) { Text("检查更新") }
+            Text("主题皮肤", fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("蓝色" to Color(0xFF2F7CF6), "绿色" to Color(0xFF34C759), "橙色" to Color(0xFFFF9500), "紫色" to Color(0xFFAF52DE), "粉色" to Color(0xFFFF2D55)).forEach { (label, color) ->
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(color).clickable {
+                            ThemeAccent.color = color
+                            versionContext.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE).edit().putInt("theme_accent", color.value.toInt()).apply()
+                        })
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = AppleSecondary)
+                    }
+                }
+            }
+            val holidayPrefs = versionContext.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE)
+            var holidayMode by remember { mutableStateOf(holidayPrefs.getBoolean("holiday_mode", false)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("节假日模式", fontWeight = FontWeight.SemiBold)
+                    Text("开启后首页显示假期提示，生成排班前会提醒确认。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = holidayMode, onCheckedChange = { holidayMode = it; holidayPrefs.edit().putBoolean("holiday_mode", it).apply() })
+            }
             val crashFile = java.io.File(versionContext.filesDir, "crash-log.txt")
             if (crashFile.exists()) {
                 OutlinedButton(onClick = {

@@ -81,7 +81,8 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 
 
-internal val AppleBlue = Color(0xFF2F7CF6)
+internal object ThemeAccent { var color by mutableStateOf(Color(0xFF2F7CF6)) }
+internal val AppleBlue: Color get() = ThemeAccent.color
 internal val AppleBackground = Color(0xFFF5F6F8)
 internal val AppleSecondary = Color(0xFF8A919E)
 
