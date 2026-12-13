@@ -6,6 +6,8 @@
 <div class="card"><h3>导入备份文件</h3><input type="file" id="file" accept=".json"><button onclick="importFile()">导入</button></div>
 <div class="card"><h3>添加成员</h3><input id="name" placeholder="姓名"><button onclick="add()">添加</button></div>
 <div class="card"><h3>成员名单</h3><div id="list"></div></div>
+<div class="card"><h3>楼栋</h3><div id="buildings"></div></div>
+<div class="card"><h3>排班记录</h3><div id="assignments"></div></div>
 <div class="card"><button onclick="gen()">生成今日排班（随机）</button><div id="result"></div></div>
 <script>
 let members=JSON.parse(localStorage.getItem('members')||'[]');
@@ -24,7 +26,9 @@ async function pull(){
     if(!data){document.getElementById('syncmsg').textContent='云端没有数据';return}
     let backup=JSON.parse(data);
     members=(backup.members||[]).filter(m=>m.active).map(m=>m.name);
-    save();
+    localStorage.setItem('buildings',JSON.stringify(backup.buildings||[]));
+    localStorage.setItem('assignments',JSON.stringify(backup.assignments||[]));
+    save(); renderExtra();
     document.getElementById('syncmsg').textContent='拉取成功，共 '+members.length+' 人';
   }catch(e){document.getElementById('syncmsg').textContent='拉取失败：'+e}
 }
@@ -34,8 +38,16 @@ function importFile(){
   f.text().then(t=>{
     let backup=JSON.parse(t);
     members=(backup.members||[]).filter(m=>m.active).map(m=>m.name);
-    save(); alert('导入成功，共 '+members.length+' 人');
+    localStorage.setItem('buildings',JSON.stringify(backup.buildings||[]));
+    localStorage.setItem('assignments',JSON.stringify(backup.assignments||[]));
+    save(); renderExtra(); alert('导入成功，共 '+members.length+' 人');
   });
 }
-render();
+function renderExtra(){
+  let b=JSON.parse(localStorage.getItem('buildings')||'[]');
+  document.getElementById('buildings').innerHTML=b.map(x=>'<div class="item">'+x.name+' · '+x.firstCheckFloor+'-'+x.lastCheckFloor+'层 · 每层'+x.peoplePerFloor+'人</div>').join('')||'暂无楼栋';
+  let a=JSON.parse(localStorage.getItem('assignments')||'[]');
+  document.getElementById('assignments').innerHTML=a.slice(-30).reverse().map(x=>'<div class="item">'+x.date+' · '+x.memberName+' · '+x.buildingName+' '+x.floor+'层</div>').join('')||'暂无排班';
+}
+render(); renderExtra();
 </script></body></html>
