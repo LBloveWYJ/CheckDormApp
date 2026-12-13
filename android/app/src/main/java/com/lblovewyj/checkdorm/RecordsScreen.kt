@@ -151,6 +151,19 @@ internal fun RecordsScreen(
             OutlinedButton(onClick = {
                 runCatching { versionContext.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/LBloveWYJ/CheckDormApp/releases"))) }
             }, modifier = Modifier.fillMaxWidth()) { Text("检查更新") }
+            val crashFile = java.io.File(versionContext.filesDir, "crash-log.txt")
+            if (crashFile.exists()) {
+                OutlinedButton(onClick = {
+                    runCatching {
+                        val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, crashFile.readText())
+                            putExtra(android.content.Intent.EXTRA_SUBJECT, "查寝排班助手崩溃日志")
+                        }
+                        versionContext.startActivity(android.content.Intent.createChooser(intent, "分享崩溃日志"))
+                    }
+                }, modifier = Modifier.fillMaxWidth()) { Text("分享崩溃日志") }
+            }
         }
         Text("最近查寝任务（点击编辑可调整人员、楼栋和楼层）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
