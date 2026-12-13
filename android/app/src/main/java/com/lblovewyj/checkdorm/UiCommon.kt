@@ -92,6 +92,7 @@ internal object ScrollStateHolder { var value by mutableIntStateOf(0) }
 @Composable
 internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalOverscrollConfiguration provides androidx.compose.foundation.OverscrollConfiguration(glowColor = Color.Transparent, drawPadding = androidx.compose.foundation.layout.PaddingValues(0.dp))) {
     LaunchedEffect(scrollState.value) { ScrollStateHolder.value = scrollState.value }
     Column(
         modifier = modifier.fillMaxSize()
@@ -101,6 +102,7 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
         verticalArrangement = Arrangement.spacedBy(18.dp),
         content = content
     )
+    }
 }
 
 @Composable
