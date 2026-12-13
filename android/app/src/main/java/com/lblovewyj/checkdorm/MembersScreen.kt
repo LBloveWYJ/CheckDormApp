@@ -120,6 +120,17 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
         if (visibleMembers.isEmpty()) item { Text(if (members.isEmpty()) "还没有成员，请先添加人员。" else "没有找到符合条件的成员。", color = AppleSecondary, modifier = Modifier.padding(vertical = 20.dp)) }
         items(visibleMembers, key = { it.id }) { m ->
             val hasHistory = assignments.any { it.memberId == m.id } || rests.any { it.memberId == m.id } || leaves.any { it.memberId == m.id }
+            val dismissState = rememberSwipeToDismissBoxState(confirmValueChange = { value ->
+                if (value == SwipeToDismissBoxValue.EndToStart) {
+                    if (m.active) confirmingMember = m
+                    false
+                } else false
+            })
+            SwipeToDismissBox(state = dismissState, enableDismissFromStartToEnd = false, backgroundContent = {
+                Box(Modifier.fillMaxSize().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.error.copy(alpha = 0.12f)).padding(end = 20.dp), contentAlignment = Alignment.CenterEnd) {
+                    Text("停用", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                }
+            }) {
             Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), elevation = CardDefaults.cardElevation(0.dp)) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -139,6 +150,7 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
                         if (!hasHistory) TextButton(onClick = { deletingMember = m }) { Text("删除", color = MaterialTheme.colorScheme.error) }
                     }
                 }
+            }
             }
         }
     }
