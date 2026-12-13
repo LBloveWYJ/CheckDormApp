@@ -74,6 +74,8 @@ interface AppDao {
     @Delete suspend fun deleteMember(member: Member)
     @Query("UPDATE members SET active = :active WHERE id = :id") suspend fun setMemberActive(id: Long, active: Boolean)
     @Query("UPDATE assignments SET status = '因人员退部取消' WHERE memberId = :memberId AND date >= :effectiveDate AND status = '已安排'") suspend fun cancelFutureAssignmentsForMember(memberId: Long, effectiveDate: String): Int
+    @Query("SELECT id FROM assignments WHERE memberId = :memberId AND date >= :effectiveDate AND status = '已安排'") suspend fun futureAssignmentIdsForMember(memberId: Long, effectiveDate: String): List<Long>
+    @Query("UPDATE assignments SET status = '已安排' WHERE id IN (:ids)") suspend fun restoreAssignmentsByIds(ids: List<Long>)
     @Query("SELECT EXISTS(SELECT 1 FROM assignments WHERE memberId = :memberId) OR EXISTS(SELECT 1 FROM rest_records WHERE memberId = :memberId) OR EXISTS(SELECT 1 FROM leave_periods WHERE memberId = :memberId)") suspend fun memberHasHistory(memberId: Long): Boolean
 
     @Query("SELECT * FROM buildings WHERE enabled = 1 ORDER BY name") fun buildings(): Flow<List<Building>>

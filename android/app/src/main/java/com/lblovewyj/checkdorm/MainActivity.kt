@@ -136,6 +136,19 @@ private fun CheckDormApp(dao: AppDao) {
     var buildingsInitialized by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    // Batch 2 undo: destructive actions offer a one-tap restore via snackbar.
+    fun offerUndo(text: String, undo: suspend () -> Unit) {
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(message = text, actionLabel = "撤销", duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) {
+                runCatching { undo() }
+                    .onSuccess { message = "已撤销，恢复到操作前的状态。" }
+                    .onFailure { message = "撤销失败：${it.message ?: "未知错误"}" }
+            }
+        }
+    }
     val backupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
             runCatching { BackupManager.export(context, AppDatabase.get(context), uri) }
@@ -191,6 +204,7 @@ private fun CheckDormApp(dao: AppDao) {
         // Soft colour glows behind the glass cards (ColorOS-style ambience).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(horizontal = 16.dp, bottom = 8.dp)) },
         topBar = {
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(end = 16.dp, top = 8.dp), contentAlignment = Alignment.TopEnd) {
                 Surface(color = if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.8f)), shadowElevation = if (tab == 7) 6.dp else 0.dp) {
@@ -247,11 +261,16 @@ private fun CheckDormApp(dao: AppDao) {
             message = "已批量添加 ${people.size} 名成员，请在组织架构中设置人员组和所属楼栋。"
         } },
         onDelete = { m -> scope.launch {
-                    val hasHistory = dao.memberHasHistory(m.id)
+                    val cancelledIds = dao.futureAssignmentIdsForMember(m.id, LocalDate.now().toString())
                     dao.setMemberActive(m.id, false)
                     val affectedFuture = dao.cancelFutureAssignmentsForMember(m.id, LocalDate.now().toString())
                     dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = m.name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "成员退部", beforeValue = "在用", afterValue = "停用", note = "保留全部历史排班、轮休和请假记录；已标记 $affectedFuture 个生效日期之后的任务取消，需管理员重新安排。"))
                     message = "${m.name} 已停用，保留历史记录；已取消 $affectedFuture 个未来任务，请检查并重新安排空缺。"
+                    offerUndo("${m.name} 已停用") {
+                        dao.setMemberActive(m.id, true)
+                        if (cancelledIds.isNotEmpty()) dao.restoreAssignmentsByIds(cancelledIds)
+                        dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = m.name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "撤销停用", beforeValue = "停用", afterValue = "在用", note = "通过撤销恢复成员，并恢复 ${cancelledIds.size} 个被取消的未来任务。"))
+                    }
                 } },
                 onHardDelete = { m -> scope.launch {
           if (dao.memberHasHistory(m.id)) {
@@ -260,6 +279,10 @@ private fun CheckDormApp(dao: AppDao) {
               dao.deleteMember(m)
               dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = m.name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "误添加删除", beforeValue = "成员档案", afterValue = "已删除", note = "该成员无查寝、轮休或请假历史，已从成员名单移除。"))
               message = "${m.name} 已从成员名单删除。"
+              offerUndo("${m.name} 已删除") {
+                  dao.insertMembersForRestore(listOf(m))
+                  dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = m.name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "撤销删除", beforeValue = "已删除", afterValue = "成员档案", note = "通过撤销恢复该成员档案。"))
+              }
           }
       } },
                 onReactivate = { m -> scope.launch { dao.setMemberActive(m.id, true); dao.addMemberChangeLog(MemberChangeLog(memberId = m.id, memberName = m.name, changedAtEpochMillis = System.currentTimeMillis(), effectiveDate = LocalDate.now().toString(), changeType = "成员重新加入", beforeValue = "停用", afterValue = "在用", note = "恢复参与生效日期之后的排班。")) } },
@@ -282,9 +305,11 @@ private fun CheckDormApp(dao: AppDao) {
                     if (dao.buildingHasHistory(b.name)) {
                         dao.updateBuilding(b.copy(enabled = false))
                         message = "${b.name} 已有历史排班，已停用而非删除，历史记录会保留。"
+                        offerUndo("${b.name} 已停用") { dao.updateBuilding(b) }
                     } else {
                         dao.deleteBuilding(b)
                         message = "楼栋已删除。"
+                        offerUndo("${b.name} 已删除") { dao.insertBuildingsForRestore(listOf(b)) }
                     }
                 } },
                 onUpdate = { updated -> scope.launch { dao.updateBuilding(updated); message = "楼栋设置已更新。" } }
@@ -321,7 +346,7 @@ private fun CheckDormApp(dao: AppDao) {
                         }
                     } else message = "请检查人员和日期格式。"
                 },
-                onDelete = { item -> scope.launch { runCatching { dao.revokeLeaveAndAudit(item) }.onSuccess { message = "请假记录已撤销。此前取消的任务不会自动恢复，请检查受影响日期；操作已记入历史。" }.onFailure { message = "撤销请假失败：${it.message}" } } }
+                onDelete = { item -> scope.launch { runCatching { dao.revokeLeaveAndAudit(item) }.onSuccess { message = "请假记录已撤销。此前取消的任务不会自动恢复，请检查受影响日期；操作已记入历史。"; offerUndo("请假记录已撤销") { dao.insertLeavesForRestore(listOf(item)) } }.onFailure { message = "撤销请假失败：${it.message}" } } }
             )
             5 -> RecordsScreen(
                 Modifier, assignments, rests, members, buildings, scheduleDays, operationLogs,
