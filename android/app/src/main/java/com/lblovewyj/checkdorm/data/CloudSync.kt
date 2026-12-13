@@ -1,35 +1,33 @@
 package com.lblovewyj.checkdorm.data
 
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
 object CloudSync {
-    private const val BASE = "https://msytkmxcphxdlqdlydkh.supabase.co/rest/v1/backups"
+    private const val BASE = "https://msytkmxcphxdlqdlydkh.supabase.co/rest/v1/rpc"
     private const val KEY = "sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv"
 
-    fun upload(data: String) {
-        val conn = URL(BASE).openConnection() as HttpURLConnection
+    private fun call(fn: String, body: JSONObject): String {
+        val conn = URL("$BASE/$fn").openConnection() as HttpURLConnection
         conn.requestMethod = "POST"
         conn.setRequestProperty("apikey", KEY)
         conn.setRequestProperty("Authorization", "Bearer $KEY")
         conn.setRequestProperty("Content-Type", "application/json")
-        conn.setRequestProperty("Prefer", "resolution=merge-duplicates")
         conn.doOutput = true
-        val body = JSONObject().put("id", "main").put("data", data).toString()
-        conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        check(conn.responseCode in 200..299) { "上传失败 ${conn.responseCode}" }
+        conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+        check(conn.responseCode in 200..299) { "云同步失败 ${conn.responseCode}" }
+        return conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
     }
 
-    fun download(): String {
-        val conn = URL("$BASE?id=eq.main&select=data").openConnection() as HttpURLConnection
-        conn.setRequestProperty("apikey", KEY)
-        conn.setRequestProperty("Authorization", "Bearer $KEY")
-        check(conn.responseCode in 200..299) { "下载失败 ${conn.responseCode}" }
-        val text = conn.inputStream.bufferedReader(Charsets.UTF_8).readText()
-        val arr = JSONArray(text)
-        check(arr.length() > 0) { "云端还没有备份" }
-        return arr.getJSONObject(0).getString("data")
+    fun upload(code: String, data: String) {
+        call("upload_backup", JSONObject().put("p_code", code).put("p_data", data))
+    }
+
+    fun download(code: String): String {
+        val text = call("download_backup", JSONObject().put("p_code", code))
+        val data = org.json.JSONTokener(text).nextValue()
+        check(data is String && data.isNotBlank()) { "云端还没有备份" }
+        return data
     }
 }

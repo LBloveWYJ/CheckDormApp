@@ -101,6 +101,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun syncCode(context: android.content.Context): String {
+    val prefs = context.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE)
+    var code = prefs.getString("sync_code", null)
+    if (code.isNullOrBlank()) {
+        code = java.util.UUID.randomUUID().toString().replace("-", "") + java.util.UUID.randomUUID().toString().replace("-", "")
+        prefs.edit().putString("sync_code", code).apply()
+    }
+    return code
+}
+
 @Composable
 private fun CheckDormTheme(content: @Composable () -> Unit) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
@@ -384,7 +394,7 @@ private fun CheckDormApp(dao: AppDao) {
                             val file = java.io.File(context.cacheDir, "cloud-backup.json")
                             com.lblovewyj.checkdorm.data.BackupManager.export(context, AppDatabase.get(context), android.net.Uri.fromFile(file))
                             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.lblovewyj.checkdorm.data.CloudSync.upload(file.readText())
+                                com.lblovewyj.checkdorm.data.CloudSync.upload(syncCode(context), file.readText())
                             }
                         }.onSuccess { message = "已上传到云端。" }.onFailure { message = "云上传失败：${it.message}" }
                     }
@@ -393,7 +403,7 @@ private fun CheckDormApp(dao: AppDao) {
                     scope.launch {
                         runCatching {
                             val data = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.lblovewyj.checkdorm.data.CloudSync.download()
+                                com.lblovewyj.checkdorm.data.CloudSync.download(syncCode(context))
                             }
                             val file = java.io.File(context.cacheDir, "cloud-restore.json")
                             file.writeText(data)
