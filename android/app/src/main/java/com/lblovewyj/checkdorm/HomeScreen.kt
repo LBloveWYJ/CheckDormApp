@@ -85,7 +85,7 @@ internal fun HomeScreen(
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 92.dp, bottom = 130.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { PageHeading("今日查寝", "${LocalDate.now()} · 本周排班概览") }
