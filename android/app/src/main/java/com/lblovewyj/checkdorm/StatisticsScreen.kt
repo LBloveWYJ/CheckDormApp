@@ -163,7 +163,7 @@ internal fun StatisticsScreen(
         SoftCard {
             SectionTitle(Icons.Default.BarChart, "本周任务分布")
             val maxCount = (weeklyRows.maxOfOrNull { it.weekCount } ?: 1).coerceAtLeast(1)
-            weeklyRows.sortedByDescending { it.weekCount }.take(8).forEach { row ->
+            weeklyRows.filter { it.weekCount > 0 }.sortedByDescending { it.weekCount }.take(8).forEach { row ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(row.name, modifier = Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1)
                     Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFEAF1FE))) {
@@ -172,7 +172,7 @@ internal fun StatisticsScreen(
                     Text("${row.weekCount}", style = MaterialTheme.typography.bodySmall, color = AppleSecondary)
                 }
             }
-            if (weeklyRows.isEmpty()) Text("暂无数据。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+            if (weeklyRows.none { it.weekCount > 0 }) Text("本周还没有安排，生成排班后这里会显示分布。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
         }
         SoftCard {
             Text("统计口径", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
