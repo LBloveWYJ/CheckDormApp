@@ -186,6 +186,44 @@ internal fun RecordsScreen(
                 }, modifier = Modifier.fillMaxWidth()) { Text("分享崩溃日志") }
             }
         }
+        SoftCard {
+            SectionTitle(Icons.Default.Warning, "异常记录")
+            val anomalyPrefs = LocalContext.current.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE)
+            var anomalyText by remember { mutableStateOf("") }
+            var anomalies by remember { mutableStateOf(anomalyPrefs.getString("anomalies", "") ?: "") }
+            OutlinedTextField(value = anomalyText, onValueChange = { anomalyText = it }, modifier = Modifier.fillMaxWidth(), placeholder = { Text("记一条异常，如：3号楼晚归2人") }, shape = RoundedCornerShape(14.dp))
+            Button(onClick = {
+                if (anomalyText.isNotBlank()) {
+                    val entry = java.time.LocalDate.now().toString() + " " + anomalyText.trim()
+                    anomalies = if (anomalies.isBlank()) entry else entry + "\n" + anomalies
+                    anomalyPrefs.edit().putString("anomalies", anomalies).apply()
+                    anomalyText = ""
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("添加异常记录") }
+            if (anomalies.isBlank()) Text("暂无异常记录。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+            else anomalies.lines().take(10).forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+        SoftCard {
+            SectionTitle(Icons.Default.CalendarMonth, "日历订阅")
+            Text("导出 .ics 文件，导入手机日历后查寝安排会出现在日历里。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+            val icsContext = LocalContext.current
+            OutlinedButton(onClick = {
+                runCatching {
+                    val sb = StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//CheckDorm//CN\r\n")
+                    assignments.filter { it.status == "已安排" }.forEach { a ->
+                        val d = a.date.replace("-", "")
+                        sb.append("BEGIN:VEVENT\r\nUID:checkdorm-" + a.id + "@local\r\nDTSTART:" + d + "T210000\r\nDTEND:" + d + "T220000\r\nSUMMARY:查寝 " + a.memberName + " " + a.buildingName + " " + a.floor + "层\r\nEND:VEVENT\r\n")
+                    }
+                    sb.append("END:VCALENDAR\r\n")
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/calendar"
+                        putExtra(android.content.Intent.EXTRA_TEXT, sb.toString())
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "查寝排班日历")
+                    }
+                    icsContext.startActivity(android.content.Intent.createChooser(intent, "分享日历文件"))
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("导出日历（.ics）") }
+        }
         Text("最近查寝任务（点击编辑可调整人员、楼栋和楼层）", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("全部", "已安排", "因请假取消").forEach { f ->
