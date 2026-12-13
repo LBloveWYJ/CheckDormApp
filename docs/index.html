@@ -10,32 +10,36 @@
 <details class="card"><summary><b>楼栋</b></summary><div id="buildings"></div></details>
 <details class="card"><summary><b>排班记录</b></summary><div id="assignments"></div></details>
 <script>
-let members=JSON.parse(localStorage.getItem('members')||'[]');
+let members=JSON.parse(localStorage.getItem('members')||'[]').map(m=>typeof m==='string'?{name:m.split(' ·')[0]}:m);
 function save(){localStorage.setItem('members',JSON.stringify(members));render()}
-function render(){document.getElementById('list').innerHTML=members.map((m,i)=>'<div class="item">'+m+' <a href="#" onclick="del('+i+');return false">删除</a></div>').join('')||'暂无成员'}
-function add(){let v=document.getElementById('name').value.trim();if(v){members.push(v);document.getElementById('name').value='';save()}}
+function render(){document.getElementById('list').innerHTML=members.map((m,i)=>'<div class="item">'+m.name+(m.groupName?' · '+m.groupName:'')+(m.weeklyTarget?' · 周目标'+m.weeklyTarget:'')+' <a href="#" onclick="del('+i+');return false">删除</a></div>').join('')||'暂无成员'}
+function add(){let v=document.getElementById('name').value.trim();if(v){members.push({name:v});document.getElementById('name').value='';save()}}
 function del(i){members.splice(i,1);save()}
 function gen(){
-  let b=JSON.parse(localStorage.getItem('buildings')||'[]');
-  let pool=[...members].sort(()=>Math.random()-0.5);
+  let b=JSON.parse(localStorage.getItem('buildings')||'[]').filter(x=>x.enabled!==false);
   let html='<h4>'+new Date().toLocaleDateString()+' 排班</h4>';
-  if(!b.length){html+='<p>'+pool.join('、')+'</p>'}
+  if(!b.length){html+='<p>'+members.map(m=>m.name).join('、')+'</p>'}
   else{
-    let i=0;
+    let used=new Set();
     b.forEach(x=>{
-      html+='<div class="item"><b>'+x.name+'</b><br>';
+      let pool=members.filter(m=>m.buildingId===x.id).sort(()=>Math.random()-0.5);
+      pool.forEach(m=>used.add(m));
+      let i=0;
+      html+='<div class="item"><b>'+x.name+'</b>'+(x.groupName?'（'+x.groupName+'）':'')+'<br>';
       for(let f=x.firstCheckFloor;f<=x.lastCheckFloor;f++){
         let people=pool.slice(i,i+x.peoplePerFloor); i+=x.peoplePerFloor;
-        html+='<div class="floor">'+f+'层</div>'+(people.map(n=>'<span class="chip">'+n.split(' ·')[0]+'</span>').join('')||'—');
+        html+='<div class="floor">'+f+'层</div>'+(people.map(m=>'<span class="chip">'+m.name+'</span>').join('')||'—');
       }
+      if(i<pool.length) html+='<div class="rest"><div class="floor">轮休</div>'+pool.slice(i).map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';
       html+='</div>';
     });
-    if(i<pool.length) html+='<div class="item rest"><div class="floor">轮休</div>'+pool.slice(i).map(n=>'<span class="chip">'+n.split(' ·')[0]+'</span>').join('')+'</div>';
+    let rest=members.filter(m=>!used.has(m));
+    if(rest.length) html+='<div class="item rest"><div class="floor">未分配楼栋</div>'+rest.map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';
   }
   document.getElementById('result').innerHTML=html;
 }
 function applyBackup(backup){
-  members=(backup.members||[]).filter(m=>m.active).map(m=>m.name+' · '+(m.groupName||'')+' · 周目标'+m.weeklyTarget);
+  members=(backup.members||[]).filter(m=>m.active).map(m=>({name:m.name,groupName:m.groupName,weeklyTarget:m.weeklyTarget,buildingId:m.buildingId}));
   localStorage.setItem('buildings',JSON.stringify(backup.buildings||[]));
   localStorage.setItem('assignments',JSON.stringify(backup.assignments||[]));
   save(); renderExtra();
