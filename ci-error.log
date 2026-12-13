@@ -24,19 +24,15 @@ Daemon will be stopped at the end of the build
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebug
+> Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt:207:67 None of the following candidates is applicable:
-fun Modifier.padding(paddingValues: PaddingValues): Modifier
-fun Modifier.padding(all: Dp): Modifier
-fun Modifier.padding(horizontal: Dp = ..., vertical: Dp = ...): Modifier
-fun Modifier.padding(start: Dp = ..., top: Dp = ..., end: Dp = ..., bottom: Dp = ...): Modifier
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/RecordsScreen.kt:190:40 Unresolved reference 'Warning'.
 
 FAILURE: Build failed with an exception.
 
@@ -51,5 +47,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 24s
+BUILD FAILED in 25s
 17 actionable tasks: 17 executed
