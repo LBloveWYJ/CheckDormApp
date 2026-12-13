@@ -87,6 +87,7 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
     var editingName by remember { mutableStateOf("") }
     var editingTarget by remember { mutableStateOf("5") }
     var confirmingMember by remember { mutableStateOf<Member?>(null) }
+    var undoMember by remember { mutableStateOf<Member?>(null) }
     var deletingMember by remember { mutableStateOf<Member?>(null) }
     var showBulkAdd by remember { mutableStateOf(false) }
     var bulkText by remember { mutableStateOf("") }
@@ -156,6 +157,12 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
     }
 
 
+    undoMember?.let { member ->
+        AlertDialog(onDismissRequest = { undoMember = null }, title = { Text("已停用 ${member.name}") },
+            text = { Text("停用错了可以马上撤销恢复。") },
+            confirmButton = { TextButton(onClick = { onReactivate(member); undoMember = null }) { Text("撤销停用") } },
+            dismissButton = { TextButton(onClick = { undoMember = null }) { Text("知道了") } })
+    }
     if (showBulkAdd) {
         val existingNames = members.map { it.name.trim().lowercase() }.toSet()
         val parsed = bulkText.lines().mapNotNull { line ->
@@ -216,7 +223,7 @@ internal fun MembersScreen(modifier: Modifier, members: List<Member>, assignment
     confirmingMember?.let { member ->
         AlertDialog(onDismissRequest = { confirmingMember = null }, title = { Text("确认停用成员？") },
             text = { Text("停用 ${member.name} 后，该成员将不再参与后续排班。已有查寝、轮休和请假历史都会保留，不会被删除；之后仍可重新启用。") },
-            confirmButton = { TextButton(onClick = { confirmingMember = null; onDelete(member) }) { Text("确认停用") } },
+            confirmButton = { TextButton(onClick = { confirmingMember = null; onDelete(member); undoMember = member }) { Text("确认停用") } },
             dismissButton = { TextButton(onClick = { confirmingMember = null }) { Text("取消") } })
     }
     deletingMember?.let { member ->
