@@ -121,6 +121,16 @@ private fun CheckDormApp(dao: AppDao) {
     val operationLogs by dao.operationLogs().collectAsStateWithLifecycle(emptyList())
     val memberChangeLogs by dao.memberChangeLogs().collectAsStateWithLifecycle(emptyList())
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val guideContext = androidx.compose.ui.platform.LocalContext.current
+    var showGuide by remember { mutableStateOf(!guideContext.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE).getBoolean("first_run_guide_done", false)) }
+    if (showGuide) {
+        AlertDialog(onDismissRequest = { showGuide = false }, title = { Text("欢迎使用查寝排班助手") },
+            text = { Text("1. 先在人员页添加成员\n2. 在楼栋页配置楼栋楼层\n3. 回首页一键生成今日排班\n4. 记录页可导出备份，换手机不丢数据") },
+            confirmButton = { TextButton(onClick = {
+                guideContext.getSharedPreferences("checkdorm_prefs", android.content.Context.MODE_PRIVATE).edit().putBoolean("first_run_guide_done", true).apply()
+                showGuide = false
+            }) { Text("开始使用") } })
+    }
     var memberName by rememberSaveable { mutableStateOf("") }
     var weeklyTarget by rememberSaveable { mutableStateOf("5") }
     var buildingName by rememberSaveable { mutableStateOf("") }
