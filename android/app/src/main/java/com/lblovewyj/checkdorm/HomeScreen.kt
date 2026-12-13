@@ -165,6 +165,37 @@ internal fun HomeScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(if (copied) "已复制，去群里粘贴吧" else "一键复制排班文字")
                     }
+                    val imageContext = LocalContext.current
+                    OutlinedButton(onClick = {
+                        runCatching {
+                            val lines = mutableListOf("查寝排班 " + LocalDate.now())
+                            todayAssignments.sortedWith(compareBy<Assignment> { it.buildingName }.thenBy { it.floor }).forEach { a ->
+                                lines.add(a.buildingName + " " + a.floor + "层：" + a.memberName)
+                            }
+                            if (todayRests.isNotEmpty()) lines.add("轮休：" + todayRests.joinToString("、") { it.memberName })
+                            val width = 900
+                            val height = 160 + lines.size * 72
+                            val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
+                            val canvas = android.graphics.Canvas(bitmap)
+                            canvas.drawColor(android.graphics.Color.WHITE)
+                            val titlePaint = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 52f; isFakeBoldText = true }
+                            val bodyPaint = android.graphics.Paint().apply { color = android.graphics.Color.DKGRAY; textSize = 40f }
+                            lines.forEachIndexed { i, line ->
+                                canvas.drawText(line, 60f, 100f + i * 72f, if (i == 0) titlePaint else bodyPaint)
+                            }
+                            val file = java.io.File(imageContext.cacheDir, "schedule.png")
+                            java.io.FileOutputStream(file).use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+                            val uri = androidx.core.content.FileProvider.getUriForFile(imageContext, imageContext.packageName + ".fileprovider", file)
+                            val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "image/png"
+                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            imageContext.startActivity(android.content.Intent.createChooser(intent, "分享排班图片"))
+                        }
+                    }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
+                        Text("生成排班图片分享")
+                    }
                 }
                 if (todayRests.isNotEmpty()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
