@@ -378,6 +378,29 @@ private fun CheckDormApp(dao: AppDao) {
                 onRestore = { confirmRestore = true },
                 onExportCsv = { csvLauncher.launch("查寝排班表-${LocalDate.now()}.csv") },
                 onUndoLatestDay = { date -> scope.launch { runCatching { dao.undoLatestScheduleDay(date) }.onSuccess { message = "已撤销 $date 的整日排班与轮休记录。" }.onFailure { message = "撤销失败：${it.message}" } } },
+                onCloudUpload = {
+                    scope.launch {
+                        runCatching {
+                            val file = java.io.File(context.cacheDir, "cloud-backup.json")
+                            com.lblovewyj.checkdorm.data.BackupManager.export(context, AppDatabase.get(context), android.net.Uri.fromFile(file))
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.lblovewyj.checkdorm.data.CloudSync.upload(file.readText())
+                            }
+                        }.onSuccess { message = "已上传到云端。" }.onFailure { message = "云上传失败：${it.message}" }
+                    }
+                },
+                onCloudDownload = {
+                    scope.launch {
+                        runCatching {
+                            val data = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                com.lblovewyj.checkdorm.data.CloudSync.download()
+                            }
+                            val file = java.io.File(context.cacheDir, "cloud-restore.json")
+                            file.writeText(data)
+                            com.lblovewyj.checkdorm.data.BackupManager.restore(context, AppDatabase.get(context), android.net.Uri.fromFile(file))
+                        }.onSuccess { message = "已从云端恢复。" }.onFailure { message = "云恢复失败：${it.message}" }
+                    }
+                },
                 message = message
             )
             6 -> StatisticsScreen(

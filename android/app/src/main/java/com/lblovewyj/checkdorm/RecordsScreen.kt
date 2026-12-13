@@ -95,6 +95,8 @@ internal fun RecordsScreen(
     onRestore: () -> Unit,
     onExportCsv: () -> Unit,
     onUndoLatestDay: (String) -> Unit,
+    onCloudUpload: () -> Unit = {},
+    onCloudDownload: () -> Unit = {},
     message: String
 ) {
     var confirmUndo by remember { mutableStateOf(false) }
@@ -146,6 +148,10 @@ internal fun RecordsScreen(
                 Button(onClick = onRestore, modifier = Modifier.weight(1f)) { Text("恢复备份") }
             }
             OutlinedButton(onClick = onExportCsv, modifier = Modifier.fillMaxWidth()) { Text("导出排班表（CSV）") }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onCloudUpload, modifier = Modifier.weight(1f)) { Text("上传到云端") }
+                OutlinedButton(onClick = onCloudDownload, modifier = Modifier.weight(1f)) { Text("从云端恢复") }
+            }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             val versionContext = LocalContext.current
             val versionName = remember { runCatching { versionContext.packageManager.getPackageInfo(versionContext.packageName, 0).versionName }.getOrNull() ?: "" }
