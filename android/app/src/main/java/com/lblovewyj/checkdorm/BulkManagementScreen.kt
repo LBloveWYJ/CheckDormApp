@@ -137,7 +137,7 @@ internal fun BulkManagementScreen(
             }
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 visibleMembers.forEach { member ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().clickable { selectedIds = if (member.id in selectedIds) selectedIds - member.id else selectedIds + member.id }.padding(vertical = 4.dp)) {
                         Checkbox(checked = member.id in selectedIds, onCheckedChange = { checked ->
                             selectedIds = if (checked) selectedIds + member.id else selectedIds - member.id
                         })

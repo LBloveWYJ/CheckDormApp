@@ -184,8 +184,8 @@ private fun CheckDormApp(dao: AppDao) {
         containerColor = Color.Transparent,
         topBar = {
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(end = 16.dp, top = 8.dp), contentAlignment = Alignment.TopEnd) {
-                Surface(color = Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.8f))) {
-                    TextButton(onClick = { tab = 7 }) { Text("批量管理") }
+                Surface(color = if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.8f)), shadowElevation = if (tab == 7) 6.dp else 0.dp) {
+                    TextButton(onClick = { tab = if (tab == 7) 0 else 7 }) { Text("批量管理", color = if (tab == 7) Color.White else AppleBlue) }
                 }
             }
         },
