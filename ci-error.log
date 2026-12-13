@@ -18,27 +18,25 @@ Daemon will be stopped at the end of the build
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
-> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
+> Task :app:mergeDebugResources
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebugUnitTest
-> Task :app:javaPreCompileDebug
 > Task :app:processDebugManifestForPackage
+> Task :app:javaPreCompileDebug
+> Task :app:javaPreCompileDebugUnitTest
 > Task :app:processDebugResources
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt:179:32 Unresolved reference 'dev'.
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:87:1 This annotation is not applicable to target 'standalone object'.
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:93:83 This foundation API is experimental and is likely to change or be removed in the future.
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:93:112 This foundation API is experimental and is likely to change or be removed in the future.
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:236:51 Unresolved reference 'dev'.
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:236:103 Unresolved reference 'blurRadius'.
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/UiCommon.kt:236:123 Unresolved reference 'backgroundColor'.
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/MainActivity.kt:207:67 None of the following candidates is applicable:
+fun Modifier.padding(paddingValues: PaddingValues): Modifier
+fun Modifier.padding(all: Dp): Modifier
+fun Modifier.padding(horizontal: Dp = ..., vertical: Dp = ...): Modifier
+fun Modifier.padding(start: Dp = ..., top: Dp = ..., end: Dp = ..., bottom: Dp = ...): Modifier
 
 FAILURE: Build failed with an exception.
 
@@ -53,5 +51,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 31s
+BUILD FAILED in 24s
 17 actionable tasks: 17 executed
