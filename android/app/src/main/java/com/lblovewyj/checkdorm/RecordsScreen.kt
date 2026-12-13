@@ -159,6 +159,24 @@ internal fun RecordsScreen(
             OutlinedButton(onClick = {
                 if (syncCodeText.isNotBlank()) syncPrefs.edit().putString("sync_code", syncCodeText.trim()).apply()
             }, modifier = Modifier.fillMaxWidth()) { Text("保存同步码") }
+            val shareContext = LocalContext.current
+            OutlinedButton(onClick = {
+                if (syncCodeText.isNotBlank()) {
+                    val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, "查寝排班助手同步码：" + syncCodeText)
+                    }
+                    shareContext.startActivity(android.content.Intent.createChooser(intent, "分享同步码给协作者"))
+                }
+            }, modifier = Modifier.fillMaxWidth()) { Text("分享同步码（多人协作）") }
+            var autoSync by remember { mutableStateOf(syncPrefs.getBoolean("auto_sync", false)) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("自动云同步", fontWeight = FontWeight.SemiBold)
+                    Text("打开 App 时自动上传最新数据。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = autoSync, onCheckedChange = { autoSync = it; syncPrefs.edit().putBoolean("auto_sync", it).apply() })
+            }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             val versionContext = LocalContext.current
             val versionName = remember { runCatching { versionContext.packageManager.getPackageInfo(versionContext.packageName, 0).versionName }.getOrNull() ?: "" }

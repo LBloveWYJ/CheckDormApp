@@ -114,7 +114,7 @@ private fun syncCode(context: android.content.Context): String {
 @Composable
 private fun CheckDormTheme(content: @Composable () -> Unit) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val scheme = if (dark) darkColorScheme(primary = Color(0xFF0A84FF))
+    val scheme = if (dark) darkColorScheme(primary = Color(0xFF0A84FF), background = Color(0xFF0B0D10), surface = Color(0xFF171B21), onSurface = Color(0xFFF2F4F7), onBackground = Color(0xFFF2F4F7))
     else lightColorScheme(primary = AppleBlue, background = AppleBackground, surface = Color.White)
     MaterialTheme(colorScheme = scheme, typography = Typography(), content = content)
 }
