@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>查寝排班助手（网页版）</title>
+<style>body{font-family:-apple-system,sans-serif;background:#F5F6F8;margin:0;padding:20px}h1{font-size:28px}.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0}input,button{font-size:16px;padding:12px;border-radius:12px;border:1px solid #ddd;width:100%;box-sizing:border-box;margin:6px 0}button{background:#2F7CF6;color:#fff;border:none}.item{padding:10px 0;border-bottom:1px solid #eee}</style></head>
+<body><h1>查寝排班助手</h1><p>网页版 · 数据存在本机浏览器</p>
+<div class="card"><h3>添加成员</h3><input id="name" placeholder="姓名"><button onclick="add()">添加</button></div>
+<div class="card"><h3>成员名单</h3><div id="list"></div></div>
+<div class="card"><button onclick="gen()">生成今日排班（随机）</button><div id="result"></div></div>
+<script>
+let members=JSON.parse(localStorage.getItem('members')||'[]');
+function save(){localStorage.setItem('members',JSON.stringify(members));render()}
+function render(){document.getElementById('list').innerHTML=members.map((m,i)=>'<div class="item">'+m+' <a href="#" onclick="del('+i+');return false">删除</a></div>').join('')||'暂无成员'}
+function add(){let v=document.getElementById('name').value.trim();if(v){members.push(v);document.getElementById('name').value='';save()}}
+function del(i){members.splice(i,1);save()}
+function gen(){let s=[...members].sort(()=>Math.random()-0.5);document.getElementById('result').innerHTML='<p>'+new Date().toLocaleDateString()+' 排班：'+s.join('、')+'</p>'}
+render();
+</script></body></html>
