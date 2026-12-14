@@ -77,7 +77,8 @@ async function pull(){
   if(!code){msg.textContent='先输入同步码';return}
   msg.textContent='拉取中…';
   try{
-    let r=await fetch('https://msytkmxcphxdlqdlydkh.supabase.co/rest/v1/rpc/download_backup',{method:'POST',headers:{'apikey':'sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Authorization':'Bearer sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Content-Type':'application/json'},body:JSON.stringify({p_code:code})});
+    let ctrl=new AbortController();setTimeout(()=>ctrl.abort(),8000);
+    let r=await fetch('https://msytkmxcphxdlqdlydkh.supabase.co/rest/v1/rpc/download_backup',{method:'POST',headers:{'apikey':'sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Authorization':'Bearer sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Content-Type':'application/json'},body:JSON.stringify({p_code:code}),signal:ctrl.signal});
     if(!r.ok) throw new Error(r.status);
     let data=await r.json();
     if(typeof data!=='string'||!data) throw new Error('empty');
