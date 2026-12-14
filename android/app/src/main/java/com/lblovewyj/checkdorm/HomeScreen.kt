@@ -169,10 +169,17 @@ internal fun HomeScreen(
                     OutlinedButton(onClick = {
                         runCatching {
                             val lines = mutableListOf("查寝排班 " + LocalDate.now())
-                            todayAssignments.sortedWith(compareBy<Assignment> { it.buildingName }.thenBy { it.floor }).forEach { a ->
-                                lines.add(a.buildingName + " " + a.floor + "层：" + a.memberName)
+                            todayAssignments.sortedWith(compareBy<Assignment> { it.buildingName }.thenBy { it.floor })
+                                .groupBy { it.buildingName to it.floor }
+                                .forEach { (key, group) ->
+                                    lines.add(key.first + " " + key.second + "层：" + group.joinToString("、") { it.memberName })
+                                }
+                            if (todayRests.isNotEmpty()) {
+                                val restNames = todayRests.map { it.memberName }
+                                restNames.chunked(4).forEachIndexed { idx, chunk ->
+                                    lines.add((if (idx == 0) "轮休：" else "　　　") + chunk.joinToString("、"))
+                                }
                             }
-                            if (todayRests.isNotEmpty()) lines.add("轮休：" + todayRests.joinToString("、") { it.memberName })
                             val width = 900
                             val height = 160 + lines.size * 72
                             val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
