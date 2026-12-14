@@ -26,8 +26,7 @@ function gen(){
   assignments.filter(a=>a.status==='已安排'&&a.date>=mondayStr&&a.date<=todayStr).forEach(a=>{counts[a.memberName]=(counts[a.memberName]||0)+1});
   let onLeave=new Set(leaves.filter(l=>l.startDate<=todayStr&&l.endDate>=todayStr).map(l=>l.memberId));
   let html='<h4>'+today.toLocaleDateString()+' 排班</h4>';
-  let text='【查寝排班】'+todayStr+'
-';
+  let text='【查寝排班】'+todayStr+'\n';
   if(!b.length){html+='<p>'+members.map(m=>m.name).join('、')+'</p>'}
   else{
     let used=new Set();
@@ -41,13 +40,10 @@ function gen(){
       for(let f=x.firstCheckFloor;f<=x.lastCheckFloor;f++){
         let people=pool.slice(i,i+x.peoplePerFloor); i+=x.peoplePerFloor;
         html+='<div class="floor">'+f+'层</div>'+(people.map(m=>'<span class="chip">'+m.name+'</span>').join('')||'—');
-        text+=x.name+' '+f+'层：'+people.map(m=>m.name).join('、')+'
-';
+        text+=x.name+' '+f+'层：'+people.map(m=>m.name).join('、')+'\n';
       }
-      if(i<pool.length){html+='<div class="rest"><div class="floor">轮休</div>'+pool.slice(i).map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';text+='轮休：'+pool.slice(i).map(m=>m.name).join('、')+'
-';}
-      if(leaveHere.length){html+='<div class="rest"><div class="floor">请假</div>'+leaveHere.map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';text+='请假：'+leaveHere.map(m=>m.name).join('、')+'
-';}
+      if(i<pool.length){html+='<div class="rest"><div class="floor">轮休</div>'+pool.slice(i).map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';text+='轮休：'+pool.slice(i).map(m=>m.name).join('、')+'\n';}
+      if(leaveHere.length){html+='<div class="rest"><div class="floor">请假</div>'+leaveHere.map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';text+='请假：'+leaveHere.map(m=>m.name).join('、')+'\n';}
       html+='</div>';
     });
     let rest=members.filter(m=>!used.has(m));
