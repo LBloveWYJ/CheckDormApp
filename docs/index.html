@@ -17,29 +17,54 @@ function add(){let v=document.getElementById('name').value.trim();if(v){members.
 function del(i){members.splice(i,1);save()}
 function gen(){
   let b=JSON.parse(localStorage.getItem('buildings')||'[]').filter(x=>x.enabled!==false);
-  let html='<h4>'+new Date().toLocaleDateString()+' 排班</h4>';
+  let assignments=JSON.parse(localStorage.getItem('assignments')||'[]');
+  let leaves=JSON.parse(localStorage.getItem('leaves')||'[]');
+  let today=new Date(); let todayStr=today.toISOString().slice(0,10);
+  let monday=new Date(today); monday.setDate(today.getDate()-((today.getDay()+6)%7));
+  let mondayStr=monday.toISOString().slice(0,10);
+  let counts={};
+  assignments.filter(a=>a.status==='已安排'&&a.date>=mondayStr&&a.date<=todayStr).forEach(a=>{counts[a.memberName]=(counts[a.memberName]||0)+1});
+  let onLeave=new Set(leaves.filter(l=>l.startDate<=todayStr&&l.endDate>=todayStr).map(l=>l.memberId));
+  let html='<h4>'+today.toLocaleDateString()+' 排班</h4>';
+  let text='【查寝排班】'+todayStr+'
+';
   if(!b.length){html+='<p>'+members.map(m=>m.name).join('、')+'</p>'}
   else{
     let used=new Set();
     b.forEach(x=>{
-      let pool=members.filter(m=>m.buildingId===x.id).sort(()=>Math.random()-0.5);
-      pool.forEach(m=>used.add(m));
+      let pool=members.filter(m=>m.buildingId===x.id&&!onLeave.has(m.id))
+        .sort((a,c)=>((counts[a.name]||0)-(counts[c.name]||0))||(Math.random()-0.5));
+      let leaveHere=members.filter(m=>m.buildingId===x.id&&onLeave.has(m.id));
+      pool.forEach(m=>used.add(m)); leaveHere.forEach(m=>used.add(m));
       let i=0;
       html+='<div class="item"><b>'+x.name+'</b>'+(x.groupName?'（'+x.groupName+'）':'')+'<br>';
       for(let f=x.firstCheckFloor;f<=x.lastCheckFloor;f++){
         let people=pool.slice(i,i+x.peoplePerFloor); i+=x.peoplePerFloor;
         html+='<div class="floor">'+f+'层</div>'+(people.map(m=>'<span class="chip">'+m.name+'</span>').join('')||'—');
+        text+=x.name+' '+f+'层：'+people.map(m=>m.name).join('、')+'
+';
       }
-      if(i<pool.length) html+='<div class="rest"><div class="floor">轮休</div>'+pool.slice(i).map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';
+      if(i<pool.length){html+='<div class="rest"><div class="floor">轮休</div>'+pool.slice(i).map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';text+='轮休：'+pool.slice(i).map(m=>m.name).join('、')+'
+';}
+      if(leaveHere.length){html+='<div class="rest"><div class="floor">请假</div>'+leaveHere.map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';text+='请假：'+leaveHere.map(m=>m.name).join('、')+'
+';}
       html+='</div>';
     });
     let rest=members.filter(m=>!used.has(m));
     if(rest.length) html+='<div class="item rest"><div class="floor">未分配楼栋</div>'+rest.map(m=>'<span class="chip">'+m.name+'</span>').join('')+'</div>';
   }
+  html+='<button onclick="copyResult()">一键复制发群</button>';
   document.getElementById('result').innerHTML=html;
+  localStorage.setItem('lastScheduleHtml',html);
+  localStorage.setItem('lastScheduleText',text);
+}
+function copyResult(){
+  let t=localStorage.getItem('lastScheduleText')||'';
+  navigator.clipboard.writeText(t).then(()=>alert('已复制，去群里粘贴吧'));
 }
 function applyBackup(backup){
-  members=(backup.members||[]).filter(m=>m.active).map(m=>({name:m.name,groupName:m.groupName,weeklyTarget:m.weeklyTarget,buildingId:m.buildingId}));
+  members=(backup.members||[]).filter(m=>m.active).map(m=>({id:m.id,name:m.name,groupName:m.groupName,weeklyTarget:m.weeklyTarget,buildingId:m.buildingId}));
+  localStorage.setItem('leaves',JSON.stringify(backup.leaves||[]));
   localStorage.setItem('buildings',JSON.stringify(backup.buildings||[]));
   localStorage.setItem('assignments',JSON.stringify(backup.assignments||[]));
   save(); renderExtra();
@@ -70,4 +95,6 @@ function renderExtra(){
   document.getElementById('assignments').innerHTML=a.slice(-30).reverse().map(x=>'<div class="item">'+x.date+' · '+x.memberName+' · '+x.buildingName+' '+x.floor+'层</div>').join('')||'暂无排班';
 }
 render(); renderExtra();
+let savedHtml=localStorage.getItem('lastScheduleHtml');
+if(savedHtml) document.getElementById('result').innerHTML=savedHtml;
 </script></body></html>
