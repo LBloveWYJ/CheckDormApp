@@ -92,7 +92,8 @@ jobs:
         run: |
           TAG="build-${{ github.run_number }}"
           cp android/app/build/outputs/apk/release/app-release.apk "CheckDormApp-${TAG}.apk"
-          gh release create "$TAG" "CheckDormApp-${TAG}.apk" --title "查寝排班助手 $TAG" --notes "Automated build ${{ github.run_number }} from commit ${{ github.sha }}" || gh release upload "$TAG" "CheckDormApp-${TAG}.apk" --clobber
+          cp android/app/build/outputs/apk/release/app-release.apk "CheckDormApp.apk"
+          gh release create "$TAG" "CheckDormApp-${TAG}.apk" "CheckDormApp.apk" --title "查寝排班助手 $TAG" --notes "Automated build ${{ github.run_number }} from commit ${{ github.sha }}" || gh release upload "$TAG" "CheckDormApp-${TAG}.apk" "CheckDormApp.apk" --clobber
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
