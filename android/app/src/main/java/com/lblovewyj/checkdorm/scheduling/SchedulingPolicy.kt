@@ -134,15 +134,6 @@ internal object SchedulingPolicy {
         )
     }
 
-    /** Backwards-compatible entry point with no history: a plain random draw. */
-    fun chooseDailySelection(memberIds: List<Long>, taskSlots: Int, random: Random = Random.Default): DailySelection {
-        return chooseDailySelection(
-            memberIds.distinct().map { MemberState(it, 0, 0, 0, false) },
-            taskSlots,
-            random
-        )
-    }
-
     /**
      * Prioritize the lowest proportion of the member's weekly target completed.
      * Members with no target or an already-met target are excluded. Randomization is

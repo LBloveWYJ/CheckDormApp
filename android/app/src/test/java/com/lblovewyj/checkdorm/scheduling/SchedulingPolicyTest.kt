@@ -9,7 +9,7 @@ import org.junit.Test
 
 class SchedulingPolicyTest {
     @Test fun sixteenMembersAndTenDailySlotsProducesTenWorkingAndSixResting() {
-        val selection = SchedulingPolicy.chooseDailySelection((1L..16L).toList(), 10, Random(42))
+        val selection = SchedulingPolicy.chooseDailySelection((1L..16L).map { SchedulingPolicy.MemberState(it, 0, 0, 0, false) }, 10, Random(42))
         assertEquals(10, selection.working.size)
         assertEquals(6, selection.resting.size)
         assertTrue(selection.working.toSet().intersect(selection.resting.toSet()).isEmpty())
@@ -17,7 +17,7 @@ class SchedulingPolicyTest {
     }
 
     @Test fun fewerEligibleMembersThanSlotsAllWorkAndNobodyIsMarkedResting() {
-        val selection = SchedulingPolicy.chooseDailySelection((1L..8L).toList(), 10, Random(42))
+        val selection = SchedulingPolicy.chooseDailySelection((1L..8L).map { SchedulingPolicy.MemberState(it, 0, 0, 0, false) }, 10, Random(42))
         assertEquals(8, selection.working.size)
         assertTrue(selection.resting.isEmpty())
     }
