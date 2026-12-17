@@ -18,9 +18,9 @@ Daemon will be stopped at the end of the build
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
 > Task :app:packageDebugResources
+> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
@@ -32,7 +32,18 @@ Daemon will be stopped at the end of the build
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/RecordsScreen.kt:190:40 Unresolved reference 'Warning'.
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/scheduling/SchedulingPolicy.kt:74:5 Platform declaration clash: The following declarations have the same JVM signature (chooseDailySelection(Ljava/util/List;ILkotlin/random/Random;)Lcom/lblovewyj/checkdorm/scheduling/SchedulingPolicy$DailySelection;):
+    fun chooseDailySelection(states: List<SchedulingPolicy.MemberState>, taskSlots: Int, random: Random = ...): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
+    fun chooseDailySelection(memberIds: List<Long>, taskSlots: Int, random: Random = ...): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/scheduling/SchedulingPolicy.kt:74:5 Platform declaration clash: The following declarations have the same JVM signature (chooseDailySelection$default(Lcom/lblovewyj/checkdorm/scheduling/SchedulingPolicy;Ljava/util/List;ILkotlin/random/Random;ILjava/lang/Object;)Lcom/lblovewyj/checkdorm/scheduling/SchedulingPolicy$DailySelection;):
+    fun `chooseDailySelection$default`(`$this`: SchedulingPolicy, states: List<SchedulingPolicy.MemberState>, taskSlots: Int, random: Random? = ..., `$mask0`: Int, `$handler`: Any?): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
+    fun `chooseDailySelection$default`(`$this`: SchedulingPolicy, memberIds: List<Long>, taskSlots: Int, random: Random? = ..., `$mask0`: Int, `$handler`: Any?): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/scheduling/SchedulingPolicy.kt:138:5 Platform declaration clash: The following declarations have the same JVM signature (chooseDailySelection(Ljava/util/List;ILkotlin/random/Random;)Lcom/lblovewyj/checkdorm/scheduling/SchedulingPolicy$DailySelection;):
+    fun chooseDailySelection(states: List<SchedulingPolicy.MemberState>, taskSlots: Int, random: Random = ...): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
+    fun chooseDailySelection(memberIds: List<Long>, taskSlots: Int, random: Random = ...): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
+e: file:///home/runner/work/CheckDormApp/CheckDormApp/android/app/src/main/java/com/lblovewyj/checkdorm/scheduling/SchedulingPolicy.kt:138:5 Platform declaration clash: The following declarations have the same JVM signature (chooseDailySelection$default(Lcom/lblovewyj/checkdorm/scheduling/SchedulingPolicy;Ljava/util/List;ILkotlin/random/Random;ILjava/lang/Object;)Lcom/lblovewyj/checkdorm/scheduling/SchedulingPolicy$DailySelection;):
+    fun `chooseDailySelection$default`(`$this`: SchedulingPolicy, states: List<SchedulingPolicy.MemberState>, taskSlots: Int, random: Random? = ..., `$mask0`: Int, `$handler`: Any?): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
+    fun `chooseDailySelection$default`(`$this`: SchedulingPolicy, memberIds: List<Long>, taskSlots: Int, random: Random? = ..., `$mask0`: Int, `$handler`: Any?): SchedulingPolicy.DailySelection defined in com.lblovewyj.checkdorm.scheduling.SchedulingPolicy
 
 FAILURE: Build failed with an exception.
 
@@ -47,5 +58,5 @@ Execution failed for task ':app:compileDebugKotlin'.
 > Run with --scan to get full insights.
 > Get more help at https://help.gradle.org.
 
-BUILD FAILED in 25s
+BUILD FAILED in 34s
 17 actionable tasks: 17 executed
