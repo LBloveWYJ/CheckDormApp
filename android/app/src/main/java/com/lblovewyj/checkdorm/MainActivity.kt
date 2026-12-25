@@ -54,6 +54,7 @@ import java.time.ZoneOffset
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.plus
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -73,6 +74,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -236,15 +238,20 @@ private fun CheckDormApp(dao: AppDao) {
     BackHandler(enabled = tab != 0) { tab = 0 }
 
     val hazeState = remember { HazeState() }
-    Box(Modifier.fillMaxSize().hazeSource(state = hazeState).background(Brush.verticalGradient(listOf(Color(0xFFEAF2FF), Color(0xFFF5F6F8), Color(0xFFF7EEFF))))) {
-        // Soft colour glows behind the glass cards (ColorOS-style ambience).
+    // Bulk-management capsule press state (squash + elastic rebound, like PrimaryButton).
+    val bulkInteraction = remember { MutableInteractionSource() }
+    val bulkPressed by bulkInteraction.collectIsPressedAsState()
+    val bulkScaleX by animateFloatAsState(if (bulkPressed) 1.03f else 1f, MotionTokens.PressSpring, label = "bulkScaleX")
+    val bulkScaleY by animateFloatAsState(if (bulkPressed) 0.93f else 1f, MotionTokens.PressSpring, label = "bulkScaleY")
+    Box(Modifier.fillMaxSize().hazeSource(state = hazeState).background(Brush.verticalGradient(listOf(Color(0xFFF1F4F8), Color(0xFFF5F6F8), Color(0xFFEDF1F4))))) {
+        // Blue-grey tinted paper behind the glass cards (single hue family, no purple).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) },
         topBar = {
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(end = 16.dp, top = 8.dp), contentAlignment = Alignment.TopEnd) {
-                Surface(color = if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.8f)), shadowElevation = if (tab == 7) 6.dp else 0.dp) {
-                    TextButton(onClick = { tab = if (tab == 7) 0 else 7 }) { Text("批量管理", color = if (tab == 7) Color.White else AppleBlue) }
+                Surface(modifier = Modifier.graphicsLayer { scaleX = bulkScaleX; scaleY = bulkScaleY }, color = if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.8f)), shadowElevation = if (tab == 7) 6.dp else 0.dp) {
+                    TextButton(onClick = { tab = if (tab == 7) 0 else 7 }, interactionSource = bulkInteraction) { Text("批量管理", color = if (tab == 7) Color.White else AppleBlue) }
                 }
             }
         },
@@ -256,7 +263,13 @@ private fun CheckDormApp(dao: AppDao) {
     ) { padding ->
         AnimatedContent(
             targetState = tab,
-            transitionSpec = { fadeIn(tween(90)) togetherWith fadeOut(tween(60)) },
+            transitionSpec = {
+                val direction = if (targetState >= initialState) 1 else -1
+                (slideInHorizontally(tween(MotionTokens.PageTweenMillis, easing = MotionTokens.EaseOut)) { fullWidth -> direction * fullWidth / 6 } +
+                    fadeIn(tween(260, easing = MotionTokens.EaseOut))) togetherWith
+                    (slideOutHorizontally(tween(MotionTokens.PageTweenMillis, easing = MotionTokens.EaseOut)) { fullWidth -> -direction * fullWidth / 8 } +
+                        fadeOut(tween(180, easing = MotionTokens.EaseOut)))
+            },
             label = "tabTransition"
         ) { currentTab ->
         tabStateHolder.SaveableStateProvider(key = currentTab) {

@@ -1,18 +1,196 @@
 <!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>查寝排班助手（网页版）</title>
-<style>body{font-family:-apple-system,sans-serif;background:linear-gradient(180deg,#EDF3FE,#F5F6F8 40%,#F3EFFA);margin:0;padding:20px;color:#111}h1{font-size:32px;margin:8px 0 4px}.card{background:rgba(255,255,255,.92);border-radius:22px;padding:20px;margin:16px 0;box-shadow:0 8px 24px rgba(30,60,120,.08)}input,button{font-size:16px;padding:12px;border-radius:12px;border:1px solid #ddd;width:100%;box-sizing:border-box;margin:6px 0}button{background:#2F7CF6;color:#fff;border:none}.item{padding:12px 0;border-bottom:1px solid #eee;line-height:1.9}.chip{display:inline-block;background:#2F7CF6;color:#fff;font-weight:600;border-radius:999px;padding:4px 12px;margin:3px;font-size:15px}.floor{color:#111;font-size:16px;font-weight:700;margin-top:12px}.rest .chip{background:#E5E7EB;color:#666;font-weight:400}.chip small{opacity:.75;font-size:12px;margin-left:2px}.notice{background:#FFF7E6;border:1px solid #F5D48B;border-radius:12px;padding:10px 12px;margin:10px 0;line-height:1.7;font-size:14px}.notice.info{background:#EDF3FE;border-color:#B9D2F8}</style></head>
-<body><h1>查寝排班助手</h1><p>网页版 · 数据存在本机浏览器</p>
-<div class="card"><button onclick="gen()">生成今日排班</button><div id="result"></div></div>
-<details class="card"><summary><b>云同步</b></summary><input id="code" placeholder="输入同步码"><button onclick="pull()">从云端拉取</button><div id="syncmsg"></div></details>
-<details class="card"><summary><b>导入备份文件</b></summary><input type="file" id="file" accept=".json"><button onclick="importFile()">导入</button></details>
-<details class="card"><summary><b>添加成员</b></summary><input id="name" placeholder="姓名"><button onclick="add()">添加</button></details>
-<details class="card"><summary><b>成员名单</b></summary><div id="list"></div></details>
-<details class="card"><summary><b>楼栋</b></summary><div id="buildings"></div></details>
-<details class="card"><summary><b>排班记录</b></summary><div id="assignments"></div></details>
+<style>
+:root{
+  --bg:#f2f4ee; --surface:#fbfcF8; --surface-2:#eef1e8;
+  --ink:#1d2620; --muted:#5c6a60; --faint:#8a968c;
+  --line:#d9dfd2; --line-strong:#c3cdb8;
+  --accent:#1e6b47; --accent-deep:#17573a; --accent-soft:#e2eee4; --on-accent:#f0f6f1;
+  --rest-bg:#e7eae1; --rest-ink:#5c6a60;
+  --warn-bg:#f8efdb; --warn-line:#dfc282; --warn-ink:#66500f;
+  --info-bg:#e6efe7; --info-line:#b9d2bd;
+  --radius:14px;
+  --ease-out:cubic-bezier(.22,1,.36,1);        /* 先快后慢：头0.1秒走约70% */
+  --ease-spring:cubic-bezier(.34,1.56,.64,1);  /* 回弹超出5-10%，只弹一次 */
+}
+*{box-sizing:border-box}
+html,body{overflow-x:clip}
+html{scroll-behavior:smooth}
+body{
+  margin:0;padding:28px 18px 120px;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+main{max-width:680px;margin:0 auto}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px}
+
+/* ---------- 头部：一页一个主角 = 今日上岗大数字 ---------- */
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:6px 2px 20px}
+h1{font-size:30px;font-weight:800;letter-spacing:.01em;margin:0;line-height:1.15}
+.sub{color:var(--muted);font-size:14px;margin:8px 0 0;animation:rise .6s var(--ease-out) .12s both} /* 跟随晚半拍 */
+.hero{text-align:right;flex:none}
+.hero-num{display:block;font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.hero-num.roll{animation:roll .45s var(--ease-out) both}
+.hero-label{display:block;color:var(--muted);font-size:12px;margin-top:6px;animation:rise .6s var(--ease-out) .2s both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes roll{from{opacity:0;transform:translateY(55%)}to{opacity:1;transform:none}}
+
+/* ---------- 区块：平铺分隔，不套卡片 ---------- */
+section,details{scroll-margin-top:18px}
+.schedule{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px}
+.group{margin-top:22px;border-top:1px solid var(--line-strong)}
+details{border-bottom:1px solid var(--line)}
+summary{
+  list-style:none;cursor:pointer;padding:16px 2px;font-size:16px;font-weight:700;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  -webkit-tap-highlight-color:transparent;
+}
+summary::-webkit-details-marker{display:none}
+summary::after{
+  content:"";flex:none;width:9px;height:9px;margin-right:4px;
+  border-right:2px solid var(--faint);border-bottom:2px solid var(--faint);
+  transform:rotate(45deg);transition:transform .45s var(--ease-spring);
+}
+details[open] summary::after{transform:rotate(225deg)}
+/* 大面板展开：750ms 稳重 */
+.panel{display:grid;grid-template-rows:0fr;visibility:hidden;transition:grid-template-rows .75s var(--ease-out),visibility 0s .75s}
+details[open] .panel{grid-template-rows:1fr;visibility:visible;transition:grid-template-rows .75s var(--ease-out)}
+.panel-inner{overflow:hidden;min-height:0}
+.panel-body{padding:2px 2px 18px}
+
+/* ---------- 控件：按下压扁，松开回弹 ---------- */
+input,button{font:inherit;font-size:16px;width:100%;margin:6px 0;border-radius:var(--radius)}
+input{background:var(--surface);color:var(--ink);border:1px solid var(--line-strong);padding:12px 14px}
+input::placeholder{color:var(--faint)}
+input[type=file]{padding:10px 14px;color:var(--muted);font-size:14px}
+button{
+  padding:13px 16px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);
+  font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:transform .45s var(--ease-spring),background-color .2s var(--ease-out);
+}
+button:hover{background:var(--accent-deep)}
+button:active{transform:scale(1.02,.94);transition-duration:.07s;transition-timing-function:ease-out} /* 中心跟手，即时压扁 */
+button:disabled{opacity:.55;cursor:default}
+button.ghost{background:transparent;color:var(--accent);border-color:var(--line-strong)}
+button.ghost:hover{background:var(--accent-soft)}
+#result button{margin-top:16px}
+
+/* ---------- 排班结果 ---------- */
+#result:empty{display:none}
+#result h4{font-size:17px;margin:18px 0 4px}
+.item{padding:12px 0;border-bottom:1px solid var(--line);line-height:1.9;animation:rise .5s var(--ease-out) both;animation-delay:calc(var(--i,0)*45ms)}
+.item:last-child{border-bottom:none}
+.floor{font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 4px;letter-spacing:.04em}
+.chip{
+  display:inline-block;background:var(--accent-soft);color:var(--accent-deep);
+  border:1px solid var(--info-line);font-weight:600;border-radius:999px;
+  padding:3px 12px;margin:3px 3px 3px 0;font-size:15px;line-height:1.6;
+  animation:chip-in .5s var(--ease-out) both;animation-delay:calc(var(--i,0)*45ms); /* 错峰30-60ms */
+}
+.chip small{opacity:.7;font-size:12px;font-weight:400;margin-left:2px}
+.rest .chip{background:var(--rest-bg);color:var(--rest-ink);border-color:transparent;font-weight:400}
+@keyframes chip-in{from{opacity:0;transform:translateY(8px) scale(.95)}to{opacity:1;transform:none}}
+.notice{
+  background:var(--warn-bg);color:var(--warn-ink);border-left:3px solid var(--warn-line);
+  border-radius:8px;padding:10px 12px;margin:10px 0;line-height:1.7;font-size:14px;
+  animation:rise .5s var(--ease-out) both;
+}
+.notice.info{background:var(--info-bg);color:var(--accent-deep);border-left-color:var(--info-line)}
+.del{color:var(--muted);font-size:14px;text-decoration:none;margin-left:8px}
+.del:hover{color:var(--warn-ink);text-decoration:underline}
+#syncmsg{color:var(--muted);font-size:14px;line-height:1.7;padding:4px 2px 0;display:flex;align-items:center;gap:9px}
+#syncmsg:empty{display:none}
+
+/* 流光圆环加载（云拉取） */
+.ring{flex:none;width:18px;height:18px;animation:ring-spin .9s linear infinite}
+.ring circle{fill:none;stroke-width:3;stroke-linecap:round}
+.ring .track{stroke:var(--line)}
+.ring .arc{stroke:var(--accent);stroke-dasharray:34 70;animation:ring-dash 1.4s var(--ease-out) infinite}
+@keyframes ring-spin{to{transform:rotate(360deg)}}
+@keyframes ring-dash{0%{stroke-dashoffset:0}100%{stroke-dashoffset:-104}}
+
+/* ---------- 小提示 toast：300ms 轻快 ---------- */
+#toast{
+  position:fixed;left:50%;bottom:96px;z-index:40;max-width:calc(100vw - 40px);
+  background:var(--ink);color:var(--on-accent);font-size:14px;line-height:1.5;
+  padding:11px 18px;border-radius:999px;text-align:center;pointer-events:none;
+  opacity:0;transform:translate(-50%,10px) scale(.96);
+  transition:opacity .3s var(--ease-out),transform .3s var(--ease-spring);
+}
+#toast.show{opacity:1;transform:translate(-50%,0) scale(1)}
+
+/* ---------- 底部浮岛胶囊导航：墨滴指示器弹性滑动 ---------- */
+nav.island{
+  position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;
+  transform:translateX(-50%);max-width:calc(100vw - 20px);
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:999px;
+  padding:5px;box-shadow:0 10px 28px rgba(29,38,32,.14);
+}
+nav.island .track{position:relative;display:flex}
+nav.island .blob{
+  position:absolute;top:0;bottom:0;left:0;width:0;border-radius:999px;background:var(--ink);
+  transition:transform .5s var(--ease-spring),width .5s var(--ease-spring);
+}
+nav.island a{
+  position:relative;z-index:1;padding:8px 13px;border-radius:999px;white-space:nowrap;
+  color:var(--muted);font-size:14px;font-weight:600;text-decoration:none;
+  transition:color .25s var(--ease-out);-webkit-tap-highlight-color:transparent;
+}
+nav.island a.active{color:var(--on-accent)}
+nav.island a:active{transform:scale(1.03,.93)}
+@media (max-width:420px){
+  h1{font-size:26px}.hero-num{font-size:42px}
+  nav.island a{padding:8px 9px;font-size:13px}
+  body{padding:20px 14px 112px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0ms!important;transition-duration:.01ms!important;transition-delay:0ms!important}
+  button:active,nav.island a:active{transform:none}
+}
+</style></head>
+<body><main>
+<header>
+  <div><h1>查寝排班助手</h1><p class="sub">网页版 · 数据存在本机浏览器</p></div>
+  <div class="hero"><span class="hero-num" id="heroNum">0</span><span class="hero-label">今日上岗 · 人</span></div>
+</header>
+
+<section class="schedule" id="schedule">
+  <button onclick="gen()">生成今日排班</button>
+  <div id="result"></div>
+</section>
+
+<div class="group">
+<details id="sync"><summary>云同步</summary><div class="panel"><div class="panel-inner"><div class="panel-body">
+  <input id="code" placeholder="输入同步码"><button class="ghost" id="pullBtn" onclick="pull()">从云端拉取</button><div id="syncmsg"></div>
+</div></div></div></details>
+<details id="import"><summary>导入备份文件</summary><div class="panel"><div class="panel-inner"><div class="panel-body">
+  <input type="file" id="file" accept=".json"><button class="ghost" onclick="importFile()">导入</button>
+</div></div></div></details>
+<details id="members"><summary>添加成员</summary><div class="panel"><div class="panel-inner"><div class="panel-body">
+  <input id="name" placeholder="姓名"><button class="ghost" onclick="add()">添加</button>
+</div></div></div></details>
+<details id="roster"><summary>成员名单</summary><div class="panel"><div class="panel-inner"><div class="panel-body">
+  <div id="list"></div>
+</div></div></div></details>
+<details id="buildings-sec"><summary>楼栋</summary><div class="panel"><div class="panel-inner"><div class="panel-body">
+  <div id="buildings"></div>
+</div></div></div></details>
+<details id="records"><summary>排班记录</summary><div class="panel"><div class="panel-inner"><div class="panel-body">
+  <div id="assignments"></div>
+</div></div></div></details>
+</div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<nav class="island" aria-label="页面导航"><div class="track"><span class="blob" id="navBlob"></span>
+<a href="#schedule" data-target="schedule" class="active">排班</a><a href="#sync" data-target="sync">云同步</a><a href="#import" data-target="import">导入</a><a href="#members" data-target="members">成员</a><a href="#buildings-sec" data-target="buildings-sec">楼栋</a><a href="#records" data-target="records">记录</a>
+</div></nav>
+
 <script>
 let members=JSON.parse(localStorage.getItem('members')||'[]').map(m=>typeof m==='string'?{name:m.split(' ·')[0]}:m);
 function save(){localStorage.setItem('members',JSON.stringify(members));render()}
-function render(){document.getElementById('list').innerHTML=members.map((m,i)=>'<div class="item">'+m.name+(m.groupName?' · '+m.groupName:'')+(m.weeklyTarget?' · 周目标'+m.weeklyTarget:'')+' <a href="#" onclick="del('+i+');return false">删除</a></div>').join('')||'暂无成员'}
+function render(){document.getElementById('list').innerHTML=members.map((m,i)=>'<div class="item" style="--i:'+i+'">'+m.name+(m.groupName?' · '+m.groupName:'')+(m.weeklyTarget?' · 周目标'+m.weeklyTarget:'')+' <a class="del" href="#" onclick="del('+i+');return false">删除</a></div>').join('')||'暂无成员'}
 function add(){let v=document.getElementById('name').value.trim();if(v){members.push({name:v});document.getElementById('name').value='';save()}}
 function del(i){members.splice(i,1);save()}
 function fmtDate(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -64,6 +242,7 @@ function gen(){
   let onLeave=new Set(leaves.filter(l=>l.startDate<=todayStr&&l.endDate>=todayStr).map(l=>l.memberId));
   let html='<h4>'+today.toLocaleDateString()+' 排班</h4>';
   let text='【查寝排班】'+todayStr+'\n';
+  let chipI=0; // 仅用于 chips 错峰入场延迟（--i），不参与排班逻辑
   if(!b.length){html+='<p>'+members.map(m=>esc(m.name)).join('、')+'</p>'}
   else{
     let used=new Set(),newAssignments=[],newRests=[],notices=[];
@@ -91,21 +270,21 @@ function gen(){
       html+='<div class="item"><b>'+esc(x.name)+'</b>'+(x.groupName?'（'+esc(x.groupName)+'）':'')+'<br>';
       for(let f=x.firstCheckFloor;f<=x.lastCheckFloor;f++){
         let people=byFloor[f]||[];
-        html+='<div class="floor">'+f+'层</div>'+(people.map(m=>'<span class="chip">'+esc(m.name)+' <small>'+esc(m._reason)+'</small></span>').join('')||'—');
+        html+='<div class="floor">'+f+'层</div>'+(people.map(m=>'<span class="chip" style="--i:'+(chipI++)+'">'+esc(m.name)+' <small>'+esc(m._reason)+'</small></span>').join('')||'—');
         text+=x.name+' '+f+'层：'+people.map(m=>m.name).join('、')+'\n';
       }
-      if(sel.resting.length){html+='<div class="rest"><div class="floor">轮休</div>'+sel.resting.map(m=>'<span class="chip">'+esc(m.name)+' <small>'+esc(m._reason)+'</small></span>').join('')+'</div>';text+='轮休：'+sel.resting.map(m=>m.name).join('、')+'\n';}
-      if(leaveHere.length){html+='<div class="rest"><div class="floor">请假</div>'+leaveHere.map(m=>'<span class="chip">'+esc(m.name)+'</span>').join('')+'</div>';text+='请假：'+leaveHere.map(m=>m.name).join('、')+'\n';}
+      if(sel.resting.length){html+='<div class="rest"><div class="floor">轮休</div>'+sel.resting.map(m=>'<span class="chip" style="--i:'+(chipI++)+'">'+esc(m.name)+' <small>'+esc(m._reason)+'</small></span>').join('')+'</div>';text+='轮休：'+sel.resting.map(m=>m.name).join('、')+'\n';}
+      if(leaveHere.length){html+='<div class="rest"><div class="floor">请假</div>'+leaveHere.map(m=>'<span class="chip" style="--i:'+(chipI++)+'">'+esc(m.name)+'</span>').join('')+'</div>';text+='请假：'+leaveHere.map(m=>m.name).join('、')+'\n';}
       html+='</div>';
     });
     if(yesterdayWorking.length)notices.push('<div class="notice info">昨日轮休、今日上岗：'+yesterdayWorking.map(esc).join('、')+'</div>');
     if(longStreakResting.length)notices.push('<div class="notice info">连干4天、今日轮休：'+longStreakResting.map(esc).join('、')+'</div>');
-    workViolations.forEach(m=>notices.push('<div class="notice">⚠ 冲突：'+esc(m.name)+' 已连干'+m._streak+'天，今天为保楼层不空岗被迫连干'+(m._streak+1)+'天。</div>'));
-    restViolations.forEach(m=>notices.push('<div class="notice">⚠ 冲突：'+esc(m.name)+' 昨天已轮休，今天名额不足被迫连休。</div>'));
+    workViolations.forEach(m=>notices.push('<div class="notice"><b>冲突：</b>'+esc(m.name)+' 已连干'+m._streak+'天，今天为保楼层不空岗被迫连干'+(m._streak+1)+'天。</div>'));
+    restViolations.forEach(m=>notices.push('<div class="notice"><b>冲突：</b>'+esc(m.name)+' 昨天已轮休，今天名额不足被迫连休。</div>'));
     if(workViolations.length||restViolations.length)notices.push('<div class="notice">每栋楼每天上岗人数占本楼人数50%～80%时，不连休和不连干5天才能同时满足；请假或名额比例超出这个范围就会出现上面的冲突。</div>');
     html+=notices.join('');
     let rest=members.filter(m=>!used.has(m));
-    if(rest.length) html+='<div class="item rest"><div class="floor">未分配楼栋</div>'+rest.map(m=>'<span class="chip">'+esc(m.name)+'</span>').join('')+'</div>';
+    if(rest.length) html+='<div class="item rest"><div class="floor">未分配楼栋</div>'+rest.map(m=>'<span class="chip" style="--i:'+(chipI++)+'">'+esc(m.name)+'</span>').join('')+'</div>';
     // Save today so tomorrow's rules can see who worked and who rested.
     // Regenerating replaces today's rows instead of stacking duplicates.
     localStorage.setItem('assignments',JSON.stringify(allAssignments.filter(a=>a.date!==todayStr).concat(newAssignments)));
@@ -117,9 +296,16 @@ function gen(){
   localStorage.setItem('lastScheduleHtml',html);
   localStorage.setItem('lastScheduleText',text);
 }
+let toastTimer=null;
+function showToast(msg){
+  let t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2400);
+}
 function copyResult(){
   let t=localStorage.getItem('lastScheduleText')||'';
-  navigator.clipboard.writeText(t).then(()=>alert('已复制，去群里粘贴吧'));
+  navigator.clipboard.writeText(t).then(()=>showToast('已复制，去群里粘贴吧')).catch(()=>showToast('复制失败，请长按手动复制'));
 }
 function applyBackup(backup){
   members=(backup.members||[]).filter(m=>m.active).map(m=>({id:m.id,name:m.name,groupName:m.groupName,weeklyTarget:m.weeklyTarget,buildingId:m.buildingId}));
@@ -132,14 +318,16 @@ function applyBackup(backup){
 }
 function importFile(){
   let f=document.getElementById('file').files[0];
-  if(!f){alert('先选备份文件');return}
-  f.text().then(t=>{alert('导入成功，共 '+applyBackup(JSON.parse(t))+' 人')}).catch(()=>alert('导入失败，文件不对'));
+  if(!f){showToast('先选备份文件');return}
+  f.text().then(t=>{showToast('导入成功，共 '+applyBackup(JSON.parse(t))+' 人')}).catch(()=>showToast('导入失败，文件不对'));
 }
 async function pull(){
   let code=document.getElementById('code').value.trim();
   let msg=document.getElementById('syncmsg');
+  let btn=document.getElementById('pullBtn');
   if(!code){msg.textContent='先输入同步码';return}
-  msg.textContent='拉取中…';
+  btn.disabled=true;
+  msg.innerHTML='<svg class="ring" viewBox="0 0 36 36" aria-hidden="true"><circle class="track" cx="18" cy="18" r="16"></circle><circle class="arc" cx="18" cy="18" r="16"></circle></svg><span>拉取中…</span>';
   try{
     let ctrl=new AbortController();setTimeout(()=>ctrl.abort(),8000);
     let r=await fetch('https://msytkmxcphxdlqdlydkh.supabase.co/rest/v1/rpc/download_backup',{method:'POST',headers:{'apikey':'sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Authorization':'Bearer sb_publishable_yBSmoHxxRnNFAdHdRDZaJQ_z0xLZDyv','Content-Type':'application/json'},body:JSON.stringify({p_code:code}),signal:ctrl.signal});
@@ -148,14 +336,52 @@ async function pull(){
     if(typeof data!=='string'||!data) throw new Error('empty');
     msg.textContent='拉取成功，共 '+applyBackup(JSON.parse(data))+' 人';
   }catch(e){msg.textContent='拉取失败，检查同步码和网络'}
+  btn.disabled=false;
+}
+function updateHero(){
+  let todayStr=fmtDate(new Date());
+  let a=JSON.parse(localStorage.getItem('assignments')||'[]');
+  let n=a.filter(x=>x.date===todayStr&&(!x.status||x.status==='已安排')).length;
+  let el=document.getElementById('heroNum');
+  if(el.textContent!==String(n)){
+    el.textContent=n;
+    el.classList.remove('roll'); void el.offsetWidth; el.classList.add('roll');
+  }
 }
 function renderExtra(){
   let b=JSON.parse(localStorage.getItem('buildings')||'[]');
-  document.getElementById('buildings').innerHTML=b.map(x=>'<div class="item">'+x.name+' · '+x.firstCheckFloor+'-'+x.lastCheckFloor+'层 · 每层'+x.peoplePerFloor+'人</div>').join('')||'暂无楼栋';
+  document.getElementById('buildings').innerHTML=b.map((x,i)=>'<div class="item" style="--i:'+i+'">'+x.name+' · '+x.firstCheckFloor+'-'+x.lastCheckFloor+'层 · 每层'+x.peoplePerFloor+'人</div>').join('')||'暂无楼栋';
   let a=JSON.parse(localStorage.getItem('assignments')||'[]');
-  document.getElementById('assignments').innerHTML=a.slice(-30).reverse().map(x=>'<div class="item">'+x.date+' · '+x.memberName+' · '+x.buildingName+' '+x.floor+'层</div>').join('')||'暂无排班';
+  document.getElementById('assignments').innerHTML=a.slice(-30).reverse().map((x,i)=>'<div class="item" style="--i:'+i+'">'+x.date+' · '+x.memberName+' · '+x.buildingName+' '+x.floor+'层</div>').join('')||'暂无排班';
+  updateHero();
 }
 render(); renderExtra();
 let savedHtml=localStorage.getItem('lastScheduleHtml');
 if(savedHtml) document.getElementById('result').innerHTML=savedHtml;
+
+/* 底部浮岛导航：墨滴指示器弹性滑动 + 滚动高亮 */
+(function(){
+  let links=[...document.querySelectorAll('nav.island a')];
+  let blob=document.getElementById('navBlob');
+  function move(link){
+    if(!link) return;
+    links.forEach(a=>a.classList.toggle('active',a===link));
+    blob.style.width=link.offsetWidth+'px';
+    blob.style.transform='translateX('+link.offsetLeft+'px)';
+  }
+  links.forEach(a=>a.addEventListener('click',()=>{
+    let target=document.getElementById(a.dataset.target);
+    if(target&&target.tagName==='DETAILS') target.open=true;
+    move(a);
+  }));
+  if('IntersectionObserver' in window){
+    let byId={}; links.forEach(a=>byId[a.dataset.target]=a);
+    let io=new IntersectionObserver(es=>{
+      es.forEach(e=>{ if(e.isIntersecting&&byId[e.target.id]) move(byId[e.target.id]); });
+    },{rootMargin:'-35% 0px -55% 0px'});
+    links.forEach(a=>{let t=document.getElementById(a.dataset.target); if(t) io.observe(t);});
+  }
+  window.addEventListener('resize',()=>move(document.querySelector('nav.island a.active')||links[0]));
+  requestAnimationFrame(()=>move(links[0]));
+})();
 </script></body></html>

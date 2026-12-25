@@ -91,13 +91,13 @@ internal fun HomeScreen(
         item { PageHeading("今日查寝", "${LocalDate.now()} · 本周排班概览") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("${members.count { it.active }}", "在用成员", Modifier.weight(1f))
-                StatCard("${buildings.size}", "已配置楼栋", Modifier.weight(1f))
-                StatCard("${todayRests.size}", "今日轮休", Modifier.weight(1f))
+                StatCard("${members.count { it.active }}", "在用成员", Modifier.weight(1f), entranceDelayMillis = 0)
+                StatCard("${buildings.size}", "已配置楼栋", Modifier.weight(1f), entranceDelayMillis = 45)
+                StatCard("${todayRests.size}", "今日轮休", Modifier.weight(1f), entranceDelayMillis = 90)
             }
         }
         item {
-            SoftCard {
+            SoftCard(entranceDelayMillis = 135) {
             SectionTitle(Icons.Default.Tune, "排班模式")
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 SegmentedButton(selected = !inspectionMode, onClick = { onInspectionMode(false) }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text("日常查寝") }
@@ -113,7 +113,7 @@ internal fun HomeScreen(
                 else if (selectedBuildingIds.isEmpty()) Text("请至少选择一栋楼后再生成排班。", color = AppleSecondary)
                 buildings.forEach { b ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = b.id in selectedBuildingIds, onCheckedChange = { onToggleBuilding(b.id) })
+                        ElasticCheckbox(checked = b.id in selectedBuildingIds, onCheckedChange = { onToggleBuilding(b.id) })
                         Column(Modifier.weight(1f)) {
                             Text(b.name, fontWeight = FontWeight.Medium)
                             Text("${b.firstCheckFloor}-${b.lastCheckFloor}层 · 每层${b.peoplePerFloor}人", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
@@ -125,7 +125,7 @@ internal fun HomeScreen(
             }
         }
         item {
-            SoftCard {
+            SoftCard(entranceDelayMillis = 180) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     SectionTitle(Icons.Default.Assignment, "今日任务")
                     Spacer(Modifier.weight(1f))

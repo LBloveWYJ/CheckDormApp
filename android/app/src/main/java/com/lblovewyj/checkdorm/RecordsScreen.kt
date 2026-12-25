@@ -175,7 +175,7 @@ internal fun RecordsScreen(
                     Text("自动云同步", fontWeight = FontWeight.SemiBold)
                     Text("打开 App 时自动上传最新数据。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = autoSync, onCheckedChange = { autoSync = it; syncPrefs.edit().putBoolean("auto_sync", it).apply() })
+                ElasticSwitch(checked = autoSync, onCheckedChange = { autoSync = it; syncPrefs.edit().putBoolean("auto_sync", it).apply() })
             }
             if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
             val versionContext = LocalContext.current
@@ -203,7 +203,7 @@ internal fun RecordsScreen(
                     Text("节假日模式", fontWeight = FontWeight.SemiBold)
                     Text("开启后首页显示假期提示，生成排班前会提醒确认。", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = holidayMode, onCheckedChange = { holidayMode = it; holidayPrefs.edit().putBoolean("holiday_mode", it).apply() })
+                ElasticSwitch(checked = holidayMode, onCheckedChange = { holidayMode = it; holidayPrefs.edit().putBoolean("holiday_mode", it).apply() })
             }
             val crashFile = java.io.File(versionContext.filesDir, "crash-log.txt")
             if (crashFile.exists()) {

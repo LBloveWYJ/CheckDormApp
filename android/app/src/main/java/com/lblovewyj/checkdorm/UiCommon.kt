@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lblovewyj.checkdorm.data.*
 import com.lblovewyj.checkdorm.scheduling.Scheduler
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.DayOfWeek
@@ -59,8 +60,13 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -74,6 +80,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -90,11 +97,98 @@ internal val AppleSecondary = Color(0xFF8A919E)
 
 internal object ScrollStateHolder { var value by mutableIntStateOf(0) }
 
+/**
+ * Unified motion tokens (elastic micro-interactions, restrained):
+ * press squashes then springs back with a small overshoot, entrances and page
+ * moves go fast-then-slow, secondary elements follow half a beat late.
+ */
+internal object MotionTokens {
+    /** Fast start, gentle landing (page slides, card entrances). */
+    val EaseOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+    /** Elastic curve with overshoot, for tween-based pops. */
+    val ElasticOut = CubicBezierEasing(0.34f, 1.56f, 0.64f, 1f)
+    /** Button press/release: noticeable rebound, overshoot stays small. */
+    val PressSpring: AnimationSpec<Float> = spring(dampingRatio = 0.55f, stiffness = 420f)
+    /** Selected icon / checkbox pop. */
+    val BounceSpring: AnimationSpec<Float> = spring(dampingRatio = 0.62f, stiffness = 380f)
+    /** Indicator travel: settles without wobbling. */
+    val SettleSpring: AnimationSpec<Float> = spring(dampingRatio = 0.72f, stiffness = 420f)
+    /** Indicator stretch while dragging. */
+    val StretchSpring: AnimationSpec<Float> = spring(dampingRatio = 0.6f, stiffness = 300f)
+    /** Card entrance fade/rise. */
+    val EnterTween: TweenSpec<Float> = tween(durationMillis = 320, easing = EaseOut)
+    const val PageTweenMillis = 340
+    const val StaggerStepMillis = 45
+}
+
+/** Hands out increasing entrance delays to cards inside one ScreenColumn. */
+private class EntranceCounter { var next = 0 }
+private val LocalEntranceCounter = compositionLocalOf<EntranceCounter?> { null }
+
+/**
+ * One-shot staggered entrance: fade in while rising 14dp, delayed by
+ * [explicitDelayMillis] or by composition order inside a ScreenColumn
+ * (45ms steps, capped). rememberSaveable keeps `shown` across tab switches
+ * and list recycling, so the animation does not replay on recomposition.
+ */
+@Composable
+private fun Modifier.cardEntrance(explicitDelayMillis: Int?): Modifier {
+    val counter = LocalEntranceCounter.current
+    val delayMillis = remember {
+        explicitDelayMillis
+            ?: ((counter?.next?.also { counter.next = it + 1 } ?: 0)
+                .coerceAtMost(7) * MotionTokens.StaggerStepMillis)
+    }
+    var shown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!shown) {
+            if (delayMillis > 0) delay(delayMillis.toLong())
+            shown = true
+        }
+    }
+    val progress by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = MotionTokens.EnterTween,
+        label = "cardEntrance"
+    )
+    return this.graphicsLayer {
+        alpha = progress
+        translationY = (1f - progress) * 14.dp.toPx()
+    }
+}
+
+/** Elastic pop whenever [trigger] flips (checkbox / switch toggles). */
+@Composable
+private fun Modifier.elasticPulse(trigger: Boolean): Modifier {
+    val scale = remember { Animatable(1f) }
+    var first by remember { mutableStateOf(true) }
+    LaunchedEffect(trigger) {
+        if (first) {
+            first = false
+        } else {
+            scale.snapTo(0.82f)
+            scale.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 500f))
+        }
+    }
+    return this.graphicsLayer { scaleX = scale.value; scaleY = scale.value }
+}
+
+@Composable
+internal fun ElasticCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier.elasticPulse(checked))
+}
+
+@Composable
+internal fun ElasticSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier.elasticPulse(checked))
+}
+
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scrollState = rememberScrollState()
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalOverscrollConfiguration provides androidx.compose.foundation.OverscrollConfiguration(glowColor = Color.Transparent, drawPadding = androidx.compose.foundation.layout.PaddingValues(0.dp))) {
+    val entranceCounter = remember { EntranceCounter() }
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.foundation.LocalOverscrollConfiguration provides androidx.compose.foundation.OverscrollConfiguration(glowColor = Color.Transparent, drawPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)), LocalEntranceCounter provides entranceCounter) {
     LaunchedEffect(scrollState.value) { ScrollStateHolder.value = scrollState.value }
     Column(
         modifier = modifier.fillMaxSize()
@@ -110,7 +204,7 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
 @Composable
 internal fun PageHeading(title: String, subtitle: String) {
     val shrink = (ScrollStateHolder.value / 240f).coerceIn(0f, 1f)
-    val scale by animateFloatAsState(1f - shrink * 0.22f, spring(), label = "titleScale")
+    val scale by animateFloatAsState(1f - shrink * 0.22f, MotionTokens.SettleSpring, label = "titleScale")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.scale(scale)) {
         Text(title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = AppleSecondary)
@@ -119,17 +213,16 @@ internal fun PageHeading(title: String, subtitle: String) {
 
 @Composable
 internal fun SectionTitle(icon: ImageVector, title: String, tint: Color = AppleBlue) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(color = tint.copy(alpha = 0.12f), shape = RoundedCornerShape(10.dp)) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(7.dp).size(18.dp))
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     }
 }
 
+// Restrained, desaturated tones (no purple/pink, no neon) for avatar initials.
 private val AvatarPalette = listOf(
-    Color(0xFF2F7CF6), Color(0xFF34C759), Color(0xFFFF9500), Color(0xFFAF52DE),
-    Color(0xFFFF2D55), Color(0xFF5AC8FA), Color(0xFFFFCC00), Color(0xFF5856D6)
+    Color(0xFF4A6FA5), Color(0xFF5F8D6B), Color(0xFFB07A4F), Color(0xFF4E7E7A),
+    Color(0xFFA66A6A), Color(0xFF5B84A6), Color(0xFFA98A3D), Color(0xFF7A7F87)
 )
 
 @Composable
@@ -143,8 +236,9 @@ internal fun MemberAvatar(name: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
+internal fun SoftCard(entranceDelayMillis: Int? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(
+        modifier = Modifier.cardEntrance(entranceDelayMillis),
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, Color(0xFFECEEF2)),
@@ -155,10 +249,10 @@ internal fun SoftCard(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-internal fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
+internal fun StatCard(value: String, label: String, modifier: Modifier = Modifier, entranceDelayMillis: Int? = null) {
     val tints = listOf(Color(0xFFEAF1FE), Color(0xFFE9F8EF), Color(0xFFFFF3E2))
     val tint = tints[(label.hashCode().mod(tints.size))]
-    Card(modifier, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = tint), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)), elevation = CardDefaults.cardElevation(0.dp)) {
+    Card(modifier.cardEntrance(entranceDelayMillis), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = tint), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)), elevation = CardDefaults.cardElevation(0.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AppleBlue)
             Text(label, style = MaterialTheme.typography.labelMedium, color = AppleSecondary)
@@ -170,12 +264,14 @@ internal fun StatCard(value: String, label: String, modifier: Modifier = Modifie
 internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, spring(), label = "buttonScale")
+    // Press squashes flat (wider, shorter); release springs back with a small overshoot.
+    val scaleX by animateFloatAsState(if (pressed) 1.02f else 1f, MotionTokens.PressSpring, label = "buttonScaleX")
+    val scaleY by animateFloatAsState(if (pressed) 0.94f else 1f, MotionTokens.PressSpring, label = "buttonScaleY")
     val haptic = LocalHapticFeedback.current
     Button(
         onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
         interactionSource = interaction,
-        modifier = modifier.fillMaxWidth().height(54.dp).scale(scale),
+        modifier = modifier.fillMaxWidth().height(54.dp).graphicsLayer { this.scaleX = scaleX; this.scaleY = scaleY },
         shape = RoundedCornerShape(18.dp),
         colors = ButtonDefaults.buttonColors(containerColor = AppleBlue)
     ) {
@@ -233,7 +329,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? =
     val icons = listOf(Icons.Default.Home, Icons.Default.PeopleAlt, Icons.Default.Apartment, Icons.Default.Groups, Icons.Default.EventBusy, Icons.Default.History, Icons.Default.BarChart)
     var dragIndex by remember { mutableFloatStateOf(-1f) }
     val target = if (dragIndex >= 0f) (dragIndex - 0.5f).coerceIn(0f, 6f) else tab.toFloat()
-    val animated by animateFloatAsState(target, spring(dampingRatio = 0.72f, stiffness = 420f), label = "tabIndicator")
+    val animated by animateFloatAsState(target, MotionTokens.SettleSpring, label = "tabIndicator")
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(68.dp)
             .clip(RoundedCornerShape(28.dp))
@@ -263,7 +359,7 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? =
     ) {
         val itemWidth = maxWidth / 7
         val stretch = if (dragIndex >= 0f) 1f + kotlin.math.abs(dragIndex - dragIndex.toInt() - 0.5f) * 0.35f else 1f
-        val animatedStretch by animateFloatAsState(stretch, spring(dampingRatio = 0.6f, stiffness = 300f), label = "tabStretch")
+        val animatedStretch by animateFloatAsState(stretch, MotionTokens.StretchSpring, label = "tabStretch")
         Box(
             Modifier.offset(x = itemWidth * animated + 4.dp, y = 6.dp)
                 .width((itemWidth - 8.dp) * animatedStretch).height(56.dp)
@@ -273,14 +369,20 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? =
         Row(Modifier.fillMaxSize()) {
             labels.forEachIndexed { i, label ->
                 val selected = (if (dragIndex >= 0f) dragIndex.toInt() else tab) == i
+                val iconScale by animateFloatAsState(if (selected) 1.14f else 1f, MotionTokens.BounceSpring, label = "tabIconScale")
+                val labelScale by animateFloatAsState(
+                    targetValue = if (selected) 1.06f else 1f,
+                    animationSpec = tween(durationMillis = 240, delayMillis = if (selected) 70 else 0, easing = MotionTokens.EaseOut),
+                    label = "tabLabelScale"
+                )
                 Column(
                     Modifier.weight(1f).fillMaxHeight().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTab(i) },
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(icons[i], contentDescription = label, tint = if (selected) AppleBlue else AppleSecondary, modifier = Modifier.size(22.dp))
+                    Icon(icons[i], contentDescription = label, tint = if (selected) AppleBlue else AppleSecondary, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
                     Spacer(Modifier.height(3.dp))
-                    Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = if (selected) AppleBlue else AppleSecondary)
+                    Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = if (selected) AppleBlue else AppleSecondary, modifier = Modifier.graphicsLayer { scaleX = labelScale; scaleY = labelScale })
                 }
             }
         }
