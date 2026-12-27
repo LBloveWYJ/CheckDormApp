@@ -186,7 +186,7 @@ internal fun RecordsScreen(
             }, modifier = Modifier.fillMaxWidth()) { Text("检查更新") }
             Text("主题皮肤", fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf("蓝色" to Color(0xFF2F7CF6), "绿色" to Color(0xFF34C759), "橙色" to Color(0xFFFF9500), "紫色" to Color(0xFFAF52DE), "粉色" to Color(0xFFFF2D55)).forEach { (label, color) ->
+                listOf("墨绿" to Color(0xFF17452F), "松青" to Color(0xFF2F5D50), "橄榄" to Color(0xFF556B2F), "赭石" to Color(0xFF7A6A3A), "玄色" to Color(0xFF3E3A2E)).forEach { (label, color) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).background(color).clickable {
                             ThemeAccent.color = color

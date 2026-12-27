@@ -41,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,7 @@ class MainActivity : ComponentActivity() {
         }
         val dao = AppDatabase.get(this).dao()
         val accentValue = getSharedPreferences("checkdorm_prefs", MODE_PRIVATE).getInt("theme_accent", 0)
-        if (accentValue != 0) ThemeAccent.color = Color(accentValue)
+        if (accentValue != 0 && Color(accentValue) in listOf(Color(0xFF17452F), Color(0xFF2F5D50), Color(0xFF556B2F), Color(0xFF7A6A3A), Color(0xFF3E3A2E))) ThemeAccent.color = Color(accentValue)
         setContent { CheckDormTheme { CheckDormApp(dao) } }
     }
 }
@@ -115,9 +116,17 @@ private fun syncCode(context: android.content.Context): String {
 @Composable
 private fun CheckDormTheme(content: @Composable () -> Unit) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
-    val scheme = if (dark) darkColorScheme(primary = Color(0xFF0A84FF), background = Color(0xFF0B0D10), surface = Color(0xFF171B21), onSurface = Color(0xFFF2F4F7), onBackground = Color(0xFFF2F4F7))
-    else lightColorScheme(primary = AppleBlue, background = AppleBackground, surface = Color.White)
-    MaterialTheme(colorScheme = scheme, typography = Typography(), content = content)
+    val scheme = if (dark) darkColorScheme(primary = Color(0xFF8FC7A4), background = Color(0xFF101A13), surface = Color(0xFF1B2A20), surfaceVariant = Color(0xFF26382C), onSurface = Color(0xFFF0EBD8), onBackground = Color(0xFFF0EBD8), onPrimary = Color(0xFF0E3524))
+    else lightColorScheme(primary = InkGreen, onPrimary = PaperCard, background = Paper, surface = PaperCard, surfaceVariant = Color(0xFFE9E4CF), onSurface = Color(0xFF22301F), onBackground = Color(0xFF22301F), outline = PaperLine)
+    val base = Typography()
+    val typography = base.copy(
+        displayLarge = base.displayLarge.copy(fontFamily = FontFamily.Serif),
+        headlineLarge = base.headlineLarge.copy(fontFamily = FontFamily.Serif),
+        headlineMedium = base.headlineMedium.copy(fontFamily = FontFamily.Serif),
+        titleLarge = base.titleLarge.copy(fontFamily = FontFamily.Serif),
+        titleMedium = base.titleMedium.copy(fontFamily = FontFamily.Serif)
+    )
+    MaterialTheme(colorScheme = scheme, typography = typography, content = content)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -242,15 +251,15 @@ private fun CheckDormApp(dao: AppDao) {
     val bulkPressed by bulkInteraction.collectIsPressedAsState()
     val bulkScaleX by animateFloatAsState(if (bulkPressed) 1.03f else 1f, MotionTokens.PressSpring, label = "bulkScaleX")
     val bulkScaleY by animateFloatAsState(if (bulkPressed) 0.93f else 1f, MotionTokens.PressSpring, label = "bulkScaleY")
-    Box(Modifier.fillMaxSize().hazeSource(state = hazeState).background(Brush.verticalGradient(listOf(Color(0xFFF1F4F8), Color(0xFFF5F6F8), Color(0xFFEDF1F4))))) {
+    Box(Modifier.fillMaxSize().hazeSource(state = hazeState).background(Brush.verticalGradient(listOf(Color(0xFFF7F2E2), Paper, Color(0xFFEEE7D2))))) {
         // Blue-grey tinted paper behind the glass cards (single hue family, no purple).
     Scaffold(contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)) },
         topBar = {
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(end = 16.dp, top = 8.dp), contentAlignment = Alignment.TopEnd) {
-                Surface(modifier = Modifier.graphicsLayer { scaleX = bulkScaleX; scaleY = bulkScaleY }, color = if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.65f), shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, if (tab == 7) AppleBlue else Color.White.copy(alpha = 0.8f)), shadowElevation = if (tab == 7) 6.dp else 0.dp) {
-                    TextButton(onClick = { tab = if (tab == 7) 0 else 7 }, interactionSource = bulkInteraction) { Text("批量管理", color = if (tab == 7) Color.White else AppleBlue) }
+                Surface(modifier = Modifier.graphicsLayer { scaleX = bulkScaleX; scaleY = bulkScaleY }, color = if (tab == 7) InkGreenDeep else PaperCard, shape = RoundedCornerShape(999.dp), border = BorderStroke(1.dp, if (tab == 7) InkGreenDeep else PaperLine), shadowElevation = if (tab == 7) 6.dp else 0.dp) {
+                    TextButton(onClick = { tab = if (tab == 7) 0 else 7 }, interactionSource = bulkInteraction) { Text("批量管理", color = if (tab == 7) PaperCard else InkGreen) }
                 }
             }
         },

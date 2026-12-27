@@ -2,10 +2,12 @@
 <title>查寝排班助手（网页版）</title>
 <style>
 :root{
-  --bg:#f2f4ee; --surface:#fbfcF8; --surface-2:#eef1e8;
-  --ink:#1d2620; --muted:#5c6a60; --faint:#8a968c;
-  --line:#d9dfd2; --line-strong:#c3cdb8;
-  --accent:#1e6b47; --accent-deep:#17573a; --accent-soft:#e2eee4; --on-accent:#f0f6f1;
+  --bg:#f4efe0; --surface:#fffbf0; --surface-2:#e9e4cf;
+  --ink:#22301f; --muted:#6e7563; --faint:#969b86;
+  --line:#d9dcc6; --line-strong:#bfc6a8;
+  --accent:#17452f; --accent-deep:#0e3524; --accent-soft:#e9e4cf; --on-accent:#fffbf0;
+  --seal:#b3402e;
+  --serif:"Songti SC","STSong","SimSun","Noto Serif SC",serif;
   --rest-bg:#e7eae1; --rest-ink:#5c6a60;
   --warn-bg:#f8efdb; --warn-line:#dfc282; --warn-ink:#66500f;
   --info-bg:#e6efe7; --info-line:#b9d2bd;
@@ -26,10 +28,11 @@ main{max-width:680px;margin:0 auto}
 
 /* ---------- 头部：一页一个主角 = 今日上岗大数字 ---------- */
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding:6px 2px 20px}
-h1{font-size:30px;font-weight:800;letter-spacing:.01em;margin:0;line-height:1.15}
+h1{font-family:var(--serif);font-size:44px;font-weight:900;letter-spacing:.02em;margin:0;line-height:1.1;color:var(--accent-deep)}
+.seal{display:inline-block;vertical-align:14px;margin-left:8px;background:var(--seal);color:var(--surface);font-family:var(--serif);font-size:15px;font-weight:700;line-height:1;padding:5px 6px;border-radius:6px}
 .sub{color:var(--muted);font-size:14px;margin:8px 0 0;animation:rise .6s var(--ease-out) .12s both} /* 跟随晚半拍 */
 .hero{text-align:right;flex:none}
-.hero-num{display:block;font-size:52px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.hero-num{display:block;font-family:var(--serif);font-size:68px;font-weight:900;color:var(--accent);line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .hero-num.roll{animation:roll .45s var(--ease-out) both}
 .hero-label{display:block;color:var(--muted);font-size:12px;margin-top:6px;animation:rise .6s var(--ease-out) .2s both}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -37,11 +40,11 @@ h1{font-size:30px;font-weight:800;letter-spacing:.01em;margin:0;line-height:1.15
 
 /* ---------- 区块：平铺分隔，不套卡片 ---------- */
 section,details{scroll-margin-top:18px}
-.schedule{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px}
+.schedule{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:20px}
 .group{margin-top:22px;border-top:1px solid var(--line-strong)}
 details{border-bottom:1px solid var(--line)}
 summary{
-  list-style:none;cursor:pointer;padding:16px 2px;font-size:16px;font-weight:700;
+  list-style:none;cursor:pointer;padding:16px 2px;font-family:var(--serif);font-size:19px;font-weight:700;color:var(--accent-deep);
   display:flex;align-items:center;justify-content:space-between;gap:12px;
   -webkit-tap-highlight-color:transparent;
 }
@@ -64,7 +67,7 @@ input{background:var(--surface);color:var(--ink);border:1px solid var(--line-str
 input::placeholder{color:var(--faint)}
 input[type=file]{padding:10px 14px;color:var(--muted);font-size:14px}
 button{
-  padding:13px 16px;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent);
+  padding:14px 16px;border:1px solid var(--accent-deep);background:var(--accent-deep);border-radius:999px;color:var(--on-accent);
   font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent;
   transition:transform .45s var(--ease-spring),background-color .2s var(--ease-out);
 }
@@ -77,18 +80,18 @@ button.ghost:hover{background:var(--accent-soft)}
 
 /* ---------- 排班结果 ---------- */
 #result:empty{display:none}
-#result h4{font-size:17px;margin:18px 0 4px}
+#result h4{font-family:var(--serif);font-size:22px;color:var(--accent-deep);margin:20px 0 4px}
 .item{padding:12px 0;border-bottom:1px solid var(--line);line-height:1.9;animation:rise .5s var(--ease-out) both;animation-delay:calc(var(--i,0)*45ms)}
 .item:last-child{border-bottom:none}
 .floor{font-size:13px;font-weight:700;color:var(--muted);margin:12px 0 4px;letter-spacing:.04em}
 .chip{
-  display:inline-block;background:var(--accent-soft);color:var(--accent-deep);
-  border:1px solid var(--info-line);font-weight:600;border-radius:999px;
-  padding:3px 12px;margin:3px 3px 3px 0;font-size:15px;line-height:1.6;
+  display:inline-block;background:var(--surface);color:var(--accent);
+  border:1px solid rgba(23,69,47,.55);font-weight:600;border-radius:999px;
+  padding:4px 13px;margin:3px 3px 3px 0;font-size:15px;line-height:1.6;
   animation:chip-in .5s var(--ease-out) both;animation-delay:calc(var(--i,0)*45ms); /* 错峰30-60ms */
 }
 .chip small{opacity:.7;font-size:12px;font-weight:400;margin-left:2px}
-.rest .chip{background:var(--rest-bg);color:var(--rest-ink);border-color:transparent;font-weight:400}
+.rest .chip{background:var(--surface-2);color:var(--muted);border-color:transparent;font-weight:400}
 @keyframes chip-in{from{opacity:0;transform:translateY(8px) scale(.95)}to{opacity:1;transform:none}}
 .notice{
   background:var(--warn-bg);color:var(--warn-ink);border-left:3px solid var(--warn-line);
@@ -123,23 +126,23 @@ button.ghost:hover{background:var(--accent-soft)}
 nav.island{
   position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));z-index:30;
   transform:translateX(-50%);max-width:calc(100vw - 20px);
-  background:var(--surface);border:1px solid var(--line-strong);border-radius:999px;
-  padding:5px;box-shadow:0 10px 28px rgba(29,38,32,.14);
+  background:var(--accent-deep);border:1px solid var(--accent);border-radius:999px;
+  padding:5px;box-shadow:0 12px 30px rgba(14,53,36,.28);
 }
 nav.island .track{position:relative;display:flex}
 nav.island .blob{
-  position:absolute;top:0;bottom:0;left:0;width:0;border-radius:999px;background:var(--ink);
+  position:absolute;top:0;bottom:0;left:0;width:0;border-radius:999px;background:rgba(255,251,240,.20);
   transition:transform .5s var(--ease-spring),width .5s var(--ease-spring);
 }
 nav.island a{
   position:relative;z-index:1;padding:8px 13px;border-radius:999px;white-space:nowrap;
-  color:var(--muted);font-size:14px;font-weight:600;text-decoration:none;
+  color:rgba(255,251,240,.55);font-size:14px;font-weight:600;text-decoration:none;
   transition:color .25s var(--ease-out);-webkit-tap-highlight-color:transparent;
 }
-nav.island a.active{color:var(--on-accent)}
+nav.island a.active{color:var(--surface)}
 nav.island a:active{transform:scale(1.03,.93)}
 @media (max-width:420px){
-  h1{font-size:26px}.hero-num{font-size:42px}
+  h1{font-size:34px}.hero-num{font-size:52px}
   nav.island a{padding:8px 9px;font-size:13px}
   body{padding:20px 14px 112px}
 }
@@ -151,7 +154,7 @@ nav.island a:active{transform:scale(1.03,.93)}
 </style></head>
 <body><main>
 <header>
-  <div><h1>查寝排班助手</h1><p class="sub">网页版 · 数据存在本机浏览器</p></div>
+  <div><h1>今日查寝<span class="seal">查</span></h1><p class="sub">查寝排班助手 · 网页版，数据存在本机浏览器</p></div>
   <div class="hero"><span class="hero-num" id="heroNum">0</span><span class="hero-label">今日上岗 · 人</span></div>
 </header>
 
@@ -267,7 +270,7 @@ function gen(){
         if(m._streak>=4)longStreakResting.push(m.name);
       });
       restViolations.push(...sel.restViolations); workViolations.push(...sel.workViolations);
-      html+='<div class="item"><b>'+esc(x.name)+'</b>'+(x.groupName?'（'+esc(x.groupName)+'）':'')+'<br>';
+      html+='<div class="item"><b style="font-family:var(--serif);font-size:20px;color:var(--accent-deep)">'+esc(x.name)+'</b>'+(x.groupName?'（'+esc(x.groupName)+'）':'')+'<br>';
       for(let f=x.firstCheckFloor;f<=x.lastCheckFloor;f++){
         let people=byFloor[f]||[];
         html+='<div class="floor">'+f+'层</div>'+(people.map(m=>'<span class="chip" style="--i:'+(chipI++)+'">'+esc(m.name)+' <small>'+esc(m._reason)+'</small></span>').join('')||'—');

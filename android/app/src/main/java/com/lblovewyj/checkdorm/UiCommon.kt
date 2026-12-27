@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -89,10 +90,19 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.sp
 
 
-internal object ThemeAccent { var color by mutableStateOf(Color(0xFF2F7CF6)) }
+// Ink-green paper material (chosen 2026-12-27): warm paper, deep ink green,
+// seal red used once per page as a stamp. No blue, no purple, no gradients.
+internal object ThemeAccent { var color by mutableStateOf(Color(0xFF17452F)) }
 internal val AppleBlue: Color get() = ThemeAccent.color
-internal val AppleBackground = Color(0xFFF5F6F8)
-internal val AppleSecondary = Color(0xFF8A919E)
+internal val InkGreen = Color(0xFF17452F)
+internal val InkGreenDeep = Color(0xFF0E3524)
+internal val Paper = Color(0xFFF4EFE0)
+internal val PaperCard = Color(0xFFFFFBF0)
+internal val PaperLine = Color(0xFFD9DCC6)
+internal val SealRed = Color(0xFFB3402E)
+internal val AppleBackground = Paper
+internal val AppleSecondary = Color(0xFF6E7563)
+internal val SerifFamily = FontFamily.Serif
 
 
 internal object ScrollStateHolder { var value by mutableIntStateOf(0) }
@@ -175,12 +185,12 @@ private fun Modifier.elasticPulse(trigger: Boolean): Modifier {
 
 @Composable
 internal fun ElasticCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier.elasticPulse(checked))
+    Checkbox(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier.elasticPulse(checked), colors = CheckboxDefaults.colors(checkedColor = InkGreen, checkmarkColor = PaperCard))
 }
 
 @Composable
 internal fun ElasticSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier.elasticPulse(checked))
+    Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier.elasticPulse(checked), colors = SwitchDefaults.colors(checkedThumbColor = PaperCard, checkedTrackColor = InkGreen))
 }
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -205,24 +215,32 @@ internal fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable Co
 internal fun PageHeading(title: String, subtitle: String) {
     val shrink = (ScrollStateHolder.value / 240f).coerceIn(0f, 1f)
     val scale by animateFloatAsState(1f - shrink * 0.22f, MotionTokens.SettleSpring, label = "titleScale")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.scale(scale)) {
-        Text(title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.scale(scale)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(title, fontFamily = SerifFamily, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Bold, color = InkGreen)
+            // One red seal stamp per page, like the mockup.
+            Surface(color = SealRed, shape = RoundedCornerShape(6.dp)) {
+                Text(title.take(1), color = PaperCard, fontFamily = SerifFamily, fontWeight = FontWeight.Bold, fontSize = 15.sp,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp))
+            }
+        }
         Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = AppleSecondary)
     }
 }
 
 @Composable
 internal fun SectionTitle(icon: ImageVector, title: String, tint: Color = AppleBlue) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(Modifier.size(9.dp).background(InkGreen, RoundedCornerShape(2.dp)))
+        Icon(icon, contentDescription = null, tint = InkGreen, modifier = Modifier.size(20.dp))
+        Text(title, fontFamily = SerifFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkGreen)
     }
 }
 
 // Restrained, desaturated tones (no purple/pink, no neon) for avatar initials.
 private val AvatarPalette = listOf(
-    Color(0xFF4A6FA5), Color(0xFF5F8D6B), Color(0xFFB07A4F), Color(0xFF4E7E7A),
-    Color(0xFFA66A6A), Color(0xFF5B84A6), Color(0xFFA98A3D), Color(0xFF7A7F87)
+    Color(0xFF17452F), Color(0xFF3E6B4F), Color(0xFF7A6A3A), Color(0xFF2F5D50),
+    Color(0xFF8A5A44), Color(0xFF556B2F), Color(0xFF6B7F5E), Color(0xFF4A5548)
 )
 
 @Composable
@@ -239,9 +257,9 @@ internal fun MemberAvatar(name: String, modifier: Modifier = Modifier) {
 internal fun SoftCard(entranceDelayMillis: Int? = null, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.cardEntrance(entranceDelayMillis),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, Color(0xFFECEEF2)),
+        border = BorderStroke(1.dp, PaperLine),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
@@ -250,11 +268,9 @@ internal fun SoftCard(entranceDelayMillis: Int? = null, content: @Composable Col
 
 @Composable
 internal fun StatCard(value: String, label: String, modifier: Modifier = Modifier, entranceDelayMillis: Int? = null) {
-    val tints = listOf(Color(0xFFEAF1FE), Color(0xFFE9F8EF), Color(0xFFFFF3E2))
-    val tint = tints[(label.hashCode().mod(tints.size))]
-    Card(modifier.cardEntrance(entranceDelayMillis), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = tint), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)), elevation = CardDefaults.cardElevation(0.dp)) {
+    Card(modifier.cardEntrance(entranceDelayMillis), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = PaperCard), border = BorderStroke(1.dp, PaperLine), elevation = CardDefaults.cardElevation(0.dp)) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = AppleBlue)
+            Text(value, fontFamily = SerifFamily, fontSize = 34.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, color = InkGreen)
             Text(label, style = MaterialTheme.typography.labelMedium, color = AppleSecondary)
         }
     }
@@ -272,8 +288,8 @@ internal fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier
         onClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onClick() },
         interactionSource = interaction,
         modifier = modifier.fillMaxWidth().height(54.dp).graphicsLayer { this.scaleX = scaleX; this.scaleY = scaleY },
-        shape = RoundedCornerShape(18.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = AppleBlue)
+        shape = RoundedCornerShape(999.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = InkGreenDeep, contentColor = PaperCard)
     ) {
         Text(text, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
     }
@@ -332,10 +348,9 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? =
     val animated by animateFloatAsState(target, MotionTokens.SettleSpring, label = "tabIndicator")
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(68.dp)
-            .clip(RoundedCornerShape(28.dp))
-            .then(if (hazeState != null) Modifier.hazeEffect(state = hazeState) { blurRadius = 24.dp; backgroundColor = Color.White.copy(alpha = 0.55f) } else Modifier)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
-            .border(1.dp, Color(0xFFECEEF2), RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(999.dp))
+            .background(InkGreenDeep)
+            .border(1.dp, InkGreen, RoundedCornerShape(999.dp))
             .pointerInput(Unit) {
                 awaitPointerEventScope {
                     while (true) {
@@ -363,8 +378,8 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? =
         Box(
             Modifier.offset(x = itemWidth * animated + 4.dp, y = 6.dp)
                 .width((itemWidth - 8.dp) * animatedStretch).height(56.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0x1F2F7CF6))
+                .clip(RoundedCornerShape(999.dp))
+                .background(PaperCard.copy(alpha = 0.20f))
         )
         Row(Modifier.fillMaxSize()) {
             labels.forEachIndexed { i, label ->
@@ -380,9 +395,9 @@ internal fun GlassTabBar(tab: Int, onTab: (Int) -> Unit, hazeState: HazeState? =
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(icons[i], contentDescription = label, tint = if (selected) AppleBlue else AppleSecondary, modifier = Modifier.size(22.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
+                    Icon(icons[i], contentDescription = label, tint = if (selected) PaperCard else PaperCard.copy(alpha = 0.55f), modifier = Modifier.size(22.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale })
                     Spacer(Modifier.height(3.dp))
-                    Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = if (selected) AppleBlue else AppleSecondary, modifier = Modifier.graphicsLayer { scaleX = labelScale; scaleY = labelScale })
+                    Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = if (selected) PaperCard else PaperCard.copy(alpha = 0.55f), modifier = Modifier.graphicsLayer { scaleX = labelScale; scaleY = labelScale })
                 }
             }
         }

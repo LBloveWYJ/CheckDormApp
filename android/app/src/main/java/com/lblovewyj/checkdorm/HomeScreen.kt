@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 package com.lblovewyj.checkdorm
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -14,6 +15,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,10 +92,24 @@ internal fun HomeScreen(
     ) {
         item { PageHeading("今日查寝", "${LocalDate.now()} · 本周排班概览") }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatCard("${members.count { it.active }}", "在用成员", Modifier.weight(1f), entranceDelayMillis = 0)
-                StatCard("${buildings.size}", "已配置楼栋", Modifier.weight(1f), entranceDelayMillis = 45)
-                StatCard("${todayRests.size}", "今日轮休", Modifier.weight(1f), entranceDelayMillis = 90)
+            // Hero: today's on-duty count as one huge serif number (real data only).
+            SoftCard(entranceDelayMillis = 0) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("今日上岗", style = MaterialTheme.typography.labelLarge, color = AppleSecondary)
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text("${todayAssignments.map { it.memberId }.distinct().size}", fontFamily = SerifFamily, fontSize = 64.sp, lineHeight = 66.sp, fontWeight = FontWeight.Bold, color = InkGreen)
+                            Text(" 人 / 在用 ${members.count { it.active }} 人", color = AppleSecondary, modifier = Modifier.padding(bottom = 10.dp))
+                        }
+                        Text("楼层任务 ${todayAssignments.size} 项 · 今日轮休 ${todayRests.size} 人", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("${todayAssignments.map { it.buildingName }.distinct().size} 栋楼", fontFamily = SerifFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkGreen)
+                        Text("今日覆盖", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("${buildings.size} 栋", fontFamily = SerifFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkGreen)
+                        Text("已配置楼栋", color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
             }
         }
         item {
@@ -132,18 +148,25 @@ internal fun HomeScreen(
                     Text("${todayAssignments.size} 项", color = AppleSecondary, style = MaterialTheme.typography.labelMedium)
                 }
                 if (todayAssignments.isEmpty()) Text("暂时还没有排班结果。", color = AppleSecondary)
-                else todayAssignments.sortedWith(compareBy<Assignment> { it.buildingName }.thenBy { it.floor }.thenBy { it.memberName }).forEachIndexed { index, a ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MemberAvatar(a.memberName)
-                        Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(a.memberName, fontWeight = FontWeight.SemiBold)
-                            Text(a.buildingName, color = AppleSecondary, style = MaterialTheme.typography.bodySmall)
+                else todayAssignments.groupBy { it.buildingName }.toSortedMap().forEach { (buildingName, group) ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Surface(color = InkGreenDeep, shape = RoundedCornerShape(10.dp)) {
+                                Icon(Icons.Default.Apartment, contentDescription = null, tint = PaperCard, modifier = Modifier.padding(7.dp).size(20.dp))
+                            }
+                            Text(buildingName, fontFamily = SerifFamily, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = InkGreen, modifier = Modifier.weight(1f))
+                            Surface(color = Color(0xFFE9E4CF), shape = RoundedCornerShape(999.dp)) {
+                                Text("${group.size} 项", Modifier.padding(horizontal = 11.dp, vertical = 5.dp), color = InkGreen, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                            }
                         }
-                        Surface(color = Color(0x1F2F7CF6), shape = RoundedCornerShape(10.dp)) {
-                            Text("${a.floor}层", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = AppleBlue, style = MaterialTheme.typography.labelLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            group.sortedWith(compareBy<Assignment> { it.floor }.thenBy { it.memberName }).forEach { a ->
+                                Surface(color = PaperCard, shape = RoundedCornerShape(999.dp), border = BorderStroke(1.dp, InkGreen.copy(alpha = 0.55f))) {
+                                    Text("● ${a.memberName} · ${a.floor}层", Modifier.padding(horizontal = 13.dp, vertical = 7.dp), color = InkGreen, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
                         }
                     }
-                    if (index != todayAssignments.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 }
                 if (todayAssignments.isNotEmpty()) {
                     val clipboard = LocalClipboardManager.current
@@ -184,9 +207,9 @@ internal fun HomeScreen(
                             val height = 160 + lines.size * 72
                             val bitmap = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
                             val canvas = android.graphics.Canvas(bitmap)
-                            canvas.drawColor(android.graphics.Color.WHITE)
-                            val titlePaint = android.graphics.Paint().apply { color = android.graphics.Color.BLACK; textSize = 52f; isFakeBoldText = true }
-                            val bodyPaint = android.graphics.Paint().apply { color = android.graphics.Color.DKGRAY; textSize = 40f }
+                            canvas.drawColor(android.graphics.Color.rgb(244,239,224))
+                            val titlePaint = android.graphics.Paint().apply { color = android.graphics.Color.rgb(14,53,36); textSize = 52f; isFakeBoldText = true }
+                            val bodyPaint = android.graphics.Paint().apply { color = android.graphics.Color.rgb(74,85,72); textSize = 40f }
                             lines.forEachIndexed { i, line ->
                                 canvas.drawText(line, 60f, 100f + i * 72f, if (i == 0) titlePaint else bodyPaint)
                             }
@@ -206,8 +229,14 @@ internal fun HomeScreen(
                 }
                 if (todayRests.isNotEmpty()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
-                    Text("今日轮休 · ${todayRests.size} 人", fontWeight = FontWeight.SemiBold)
-                    Text(todayRests.joinToString("、") { it.memberName }, color = AppleSecondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("今日轮休 · ${todayRests.size} 人", fontFamily = SerifFamily, fontWeight = FontWeight.Bold, color = InkGreen)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        todayRests.forEach { r ->
+                            Surface(color = Color(0xFFE9E4CF), shape = RoundedCornerShape(999.dp)) {
+                                Text(r.memberName, Modifier.padding(horizontal = 13.dp, vertical = 7.dp), color = AppleSecondary, style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
                 }
             }
         }

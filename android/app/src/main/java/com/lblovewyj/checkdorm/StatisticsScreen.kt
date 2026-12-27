@@ -166,7 +166,7 @@ internal fun StatisticsScreen(
             weeklyRows.filter { it.weekCount > 0 }.sortedByDescending { it.weekCount }.take(8).forEach { row ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(row.name, modifier = Modifier.width(64.dp), style = MaterialTheme.typography.bodySmall, maxLines = 1)
-                    Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFEAF1FE))) {
+                    Box(Modifier.weight(1f).height(14.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFFE9E4CF))) {
                         Box(Modifier.fillMaxWidth(row.weekCount.toFloat() / maxCount).height(14.dp).clip(RoundedCornerShape(7.dp)).background(AppleBlue))
                     }
                     Text("${row.weekCount}", style = MaterialTheme.typography.bodySmall, color = AppleSecondary)
